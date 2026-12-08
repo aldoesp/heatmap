@@ -1,4 +1,3 @@
-import { preferenceKey } from '../../lib/accountScope';
 import { useRef, useState } from 'react';
 import { restoreFullBackup } from '../../lib/api';
 
@@ -16,8 +15,8 @@ export function BackupRestore() {
       setFile(null);
       try {
         for (const key of ['heatmap:activePlanId', 'heatmap:theme', 'heatmap:radiusPx', 'upload:plan']) {
-          if (typeof preferences[key] === 'string') localStorage.setItem(preferenceKey(key), preferences[key]);
-          else localStorage.removeItem(preferenceKey(key));
+          if (typeof preferences[key] === 'string') localStorage.setItem(key, preferences[key]);
+          else localStorage.removeItem(key);
         }
       } catch {
         setMessage('Données restaurées. Le navigateur a bloqué la restauration des préférences locales.');

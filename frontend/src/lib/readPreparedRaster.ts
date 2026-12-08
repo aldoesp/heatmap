@@ -1,4 +1,3 @@
-import { workspaceFetch } from './accountScope.js';
 import { API_BASE } from './apiRead.js';
 import type { HeatmapRenderInput, HeatmapRenderResult } from './heatmapRender.js';
 import { heatmapRasterSize } from './heatmapRender.js';
@@ -6,7 +5,7 @@ import { rasterDigest } from './rasterDigest.js';
 
 export async function readPreparedRaster(key: string, input: HeatmapRenderInput, signal: AbortSignal): Promise<HeatmapRenderResult | null> {
   if (input.metric !== 'rssi' || input.calculation !== 'regularized' || !input.showEstimated) return null;
-  const response = await workspaceFetch(`${API_BASE}/api/v1/rasters/${rasterDigest(key)}`, {
+  const response = await fetch(`${API_BASE}/api/v1/rasters/${rasterDigest(key)}`, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(2000)]),
   });
   if (response.status !== 200) return null;

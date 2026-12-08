@@ -1,13 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LockKeyhole, Wifi } from 'lucide-react'
-import { authRequest, type AuthResult } from '../../lib/auth'
 import './account-page.css'
 
 type Mode = 'signin' | 'signup'
 
-export function AccountPage({ onAuthenticated }: { onAuthenticated: (result: AuthResult) => void }) {
-  const [busy, setBusy] = useState(false)
-  const [recovering, setRecovering] = useState(false)
+export function AccountPage() {
   const [mode, setMode] = useState<Mode>('signin')
   const [hasSwitched, setHasSwitched] = useState(false)
   const [signinMessage, setSigninMessage] = useState('')
@@ -51,21 +48,11 @@ export function AccountPage({ onAuthenticated }: { onAuthenticated: (result: Aut
     setSignupMessage('')
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>, formMode: Mode) {
+  function submit(event: FormEvent<HTMLFormElement>, formMode: Mode) {
     event.preventDefault()
-    if (busy) return
-    const data = Object.fromEntries(new FormData(event.currentTarget)) as Record<string,string>
-    const report = formMode === 'signin' ? setSigninMessage : setSignupMessage
-    setBusy(true)
-    report('')
-    try {
-      const action = formMode === 'signup' ? 'register' : recovering ? 'recover' : 'login'
-      onAuthenticated(await authRequest<AuthResult>(action, data))
-    } catch (err) {
-      report(err instanceof Error ? err.message : 'Connexion impossible.')
-    } finally {
-      setBusy(false)
-    }
+    const message = 'La connexion au service de compte n’est pas encore configurée.'
+    if (formMode === 'signin') setSigninMessage(message)
+    else setSignupMessage(message)
   }
 
   return (
@@ -82,21 +69,20 @@ export function AccountPage({ onAuthenticated }: { onAuthenticated: (result: Aut
           >
             <form className="account-form" onSubmit={(event) => submit(event, 'signin')}>
               <div className="account-mobile-brand" aria-hidden="true"><Wifi /><span>WiFi Heatmapper</span></div>
-              <h2 ref={signinHeadingRef} tabIndex={-1}>{recovering ? 'Récupérer mon compte' : 'Ravi de te revoir'}</h2>
+              <h2 ref={signinHeadingRef} tabIndex={-1}>Ravi de te revoir</h2>
               <p className="account-subtitle">Connecte-toi à ton compte</p>
               <div className="grid gap-3 text-left">
                 <label className="grid gap-2">
                   <span className="label">Adresse e-mail</span>
-                  <input className="field" name="email" type="email" placeholder="nom@exemple.fr" autoComplete="email" required />
+                  <input className="field" type="email" placeholder="nom@exemple.fr" autoComplete="email" required />
                 </label>
                 <label className="grid gap-2">
-                  <span className="label">{recovering ? 'Nouveau mot de passe' : 'Mot de passe'}</span>
-                  <input className="field" name="password" type="password" placeholder="Ton mot de passe" autoComplete={recovering ? "new-password" : "current-password"} minLength={recovering ? 12 : undefined} required />
+                  <span className="label">Mot de passe</span>
+                  <input className="field" type="password" placeholder="Ton mot de passe" autoComplete="current-password" required />
                 </label>
               </div>
-              {recovering && <label className="grid gap-2 text-left"><span className="label">Code de récupération</span><input name="recoveryCode" className="field" required /></label>}
-              <button className="account-text-button" type="button" onClick={() => {setRecovering(!recovering); setSigninMessage('')}}>{recovering ? 'Revenir à la connexion' : 'Mot de passe oublié ?'}</button>
-              <button className="btn-primary btn account-submit" type="submit" disabled={busy}><LockKeyhole size={16} /> {recovering ? 'Changer le mot de passe' : 'Se connecter'}</button>
+              <button className="account-text-button" type="button" onClick={() => setSigninMessage('La récupération du mot de passe nécessite un service de compte.')}>Mot de passe oublié ?</button>
+              <button className="btn-primary btn account-submit" type="submit"><LockKeyhole size={16} /> Se connecter</button>
               <p className="account-status" aria-live="polite">{signinMessage}</p>
               <button className="account-mobile-switch" type="button" onClick={() => switchMode('signup')}>Pas encore de compte ? <span>Créer un compte</span></button>
             </form>
@@ -113,15 +99,11 @@ export function AccountPage({ onAuthenticated }: { onAuthenticated: (result: Aut
               <h2 ref={signupHeadingRef} tabIndex={-1}>Créer un compte</h2>
               <p className="account-subtitle">Commence ton espace WiFi Heatmapper</p>
               <div className="grid gap-3 text-left">
-                <label className="grid gap-2"><span className="label">Nom</span><input className="field" name="name" type="text" placeholder="Ton nom" autoComplete="name" required /></label>
-                <label className="grid gap-2"><span className="label">Adresse e-mail</span><input className="field" name="email" type="email" placeholder="nom@exemple.fr" autoComplete="email" required /></label>
-                <label className="grid gap-2"><span className="label">Mot de passe</span><input className="field" name="password" type="password" placeholder="12 caractères minimum" autoComplete="new-password" minLength={12} required /></label>
+                <label className="grid gap-2"><span className="label">Nom</span><input className="field" type="text" placeholder="Ton nom" autoComplete="name" required /></label>
+                <label className="grid gap-2"><span className="label">Adresse e-mail</span><input className="field" type="email" placeholder="nom@exemple.fr" autoComplete="email" required /></label>
+                <label className="grid gap-2"><span className="label">Mot de passe</span><input className="field" type="password" placeholder="8 caractères minimum" autoComplete="new-password" minLength={8} required /></label>
               </div>
-              <details className="text-left mt-2"><summary className="text-sm cursor-pointer">Rattacher les données de l’ancienne installation</summary>
-                <label className="grid gap-2 mt-2"><span className="label">Code propriétaire fourni sur le serveur</span>
-                <input className="field" name="ownerCode" autoComplete="off" /></label>
-              </details>
-              <button className="btn-primary btn account-submit mt-4" type="submit" disabled={busy}><LockKeyhole size={16} /> Créer mon compte</button>
+              <button className="btn-primary btn account-submit mt-4" type="submit"><LockKeyhole size={16} /> Créer mon compte</button>
               <p className="account-status" aria-live="polite">{signupMessage}</p>
               <button className="account-mobile-switch" type="button" onClick={() => switchMode('signin')}>Tu as déjà un compte ? <span>Se connecter</span></button>
             </form>

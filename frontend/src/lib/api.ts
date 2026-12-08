@@ -1,4 +1,3 @@
-import { preferenceKey, workspaceFetch } from './accountScope.js';
 import {
   ApiError,
   type GatewayHeatmapRow,
@@ -61,7 +60,7 @@ async function apiRequest(
 ): Promise<Response> {
   let res: Response;
   try {
-    res = await workspaceFetch(`${API_BASE}${path}`, init);
+    res = await fetch(`${API_BASE}${path}`, init);
   } catch {
     if (invalidation) invalidateApiReads(invalidation);
     throw new ApiError(
@@ -864,7 +863,7 @@ export async function removeApPosition(planId: string, bssid: string): Promise<v
 export async function downloadFullBackup(): Promise<Blob> {
   const preferences: Record<string, string> = {};
   for (const key of ['heatmap:activePlanId', 'heatmap:theme', 'heatmap:radiusPx', 'upload:plan']) {
-    const value = localStorage.getItem(preferenceKey(key));
+    const value = localStorage.getItem(key);
     if (value !== null) preferences[key] = value;
   }
   const response = await apiRequest('/api/v1/backup', {

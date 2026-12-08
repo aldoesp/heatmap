@@ -1,4 +1,3 @@
-import { preferenceKey } from './accountScope.js';
 import { useSyncExternalStore } from 'react';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
@@ -10,7 +9,7 @@ const listeners = new Set<() => void>();
 
 function readMode(): ThemeMode {
   try {
-    const raw = localStorage.getItem(preferenceKey(THEME_KEY));
+    const raw = localStorage.getItem(THEME_KEY);
     if (raw === 'light' || raw === 'dark' || raw === 'system') return raw;
   } catch {
     /* stockage indisponible */
@@ -59,7 +58,7 @@ export function subscribeTheme(listener: () => void): () => void {
 export function setThemeMode(next: ThemeMode): void {
   mode = next;
   try {
-    localStorage.setItem(preferenceKey(THEME_KEY), next);
+    localStorage.setItem(THEME_KEY, next);
   } catch {
     /* stockage indisponible */
   }
@@ -83,7 +82,7 @@ function init(): void {
   });
 
   window.addEventListener('storage', (event) => {
-    if (event.key !== preferenceKey(THEME_KEY)) return;
+    if (event.key !== THEME_KEY) return;
     mode = readMode();
     emit();
   });
