@@ -5,12 +5,15 @@ import {
   isValidPolygon,
   polygonAreaPx2,
   polygonSelfIntersects,
+  pointInPolygonPx,
+  segmentWithinPolygonPx,
 } from '../src/lib/polygon.js';
 import {
   clampCoord,
   dataToLatLng,
   latlngToData,
 } from '../src/lib/coords.js';
+import { zoneVisibility } from '../src/lib/rssiLocalSupport.js';
 import type { LatLng } from 'leaflet';
 
 const PLAN = { width: 200, height: 100 };
@@ -248,4 +251,16 @@ describe('polygones de délimitation', () => {
       assert.ok(Math.abs(back.y - vertex.y) < 1e-12);
     }
   });
+});
+
+it('conserve le résultat du test de segment dans une zone concave', () => {
+  const polygon = [[0, 0], [100, 0], [100, 100], [60, 100], [60, 20], [40, 20], [40, 100], [0, 100]]
+    .map(([xPx, yPx]) => ({ xPx, yPx }));
+  const visible = zoneVisibility(polygon);
+  assert.ok(visible);
+  const grid = Array.from({ length: 121 }, (_, i) => ({ xPx: (i % 11) * 10, yPx: Math.floor(i / 11) * 10 }))
+    .filter(p => pointInPolygonPx(p.xPx, p.yPx, polygon));
+  for (const a of grid) for (const b of grid) {
+    assert.equal(visible(a.xPx, a.yPx, b), segmentWithinPolygonPx(a, b, polygon));
+  }
 });

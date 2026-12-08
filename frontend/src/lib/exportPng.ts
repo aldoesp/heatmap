@@ -79,7 +79,7 @@ async function loadImage(url: string, label: string): Promise<LoadedImage> {
   }
 
   try {
-    const response = await fetch(url);
+    const response = await fetch(url, { credentials: new URL(url, document.baseURI).pathname.startsWith('/uploads/') ? 'include' : 'same-origin' });
     if (!response.ok) {
       throw new Error(`Impossible de charger ${label} (HTTP ${response.status}).`);
     }

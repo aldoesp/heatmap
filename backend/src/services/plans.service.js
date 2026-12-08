@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { imageSize } from 'image-size';
 import { AppError } from '../utils/AppError.js';
 
-export const UPLOADS_DIRECTORY = fileURLToPath(
+export const UPLOADS_DIRECTORY = process.env.HEATMAP_UPLOADS || fileURLToPath(
   new URL('../../uploads/', import.meta.url)
 );
 export const PLANS_DIRECTORY = path.join(UPLOADS_DIRECTORY, 'plans');

@@ -174,7 +174,9 @@ export function rasterizeRssiMeshes(
   imageWidth: number,
   imageHeight: number,
   palette: RssiBand[] | Uint8ClampedArray,
-  opacity = 0.75
+  opacity = 0.75,
+  measuredValues?: ReadonlyMap<number, number>,
+  supportedOnly = false,
 ): RssiRaster | null {
   if (
     !(planWidth > 0) ||
@@ -204,6 +206,7 @@ export function rasterizeRssiMeshes(
   for (const mesh of meshes) {
     for (let index = 0; index < mesh.triangles.length; index += 1) {
       const triangle = mesh.triangles[index];
+      if (supportedOnly && !triangle.supported) continue;
       let prepared: PreparedTriangle | null;
       if (mesh.preparedTriangles) {
         prepared = mesh.preparedTriangles[index] ?? null;
@@ -261,6 +264,7 @@ export function rasterizeRssiMeshes(
     }
   }
 
+  measuredValues?.forEach((value, index) => { values[index] = value; });
   const data = new Uint8ClampedArray(width * height * 4);
   const maxAlpha = useLut ? 0 : Math.round(255 * clamp(opacity, 0, 1));
   let coveredPixels = 0;
@@ -395,7 +399,7 @@ export function rasterizeRssiHybrid(
 
         values[index] = sample.rssi;
         confidence[index] =
-          sample.status === 'INTERPOLATED' ? 1 : clamp(sample.confidence, 0, 1);
+          sample.status !== 'EXTRAPOLATED' ? 1 : clamp(sample.confidence, 0, 1);
         valid[index] = 1;
         estimated[index] = sample.status === 'EXTRAPOLATED' ? 1 : 0;
       }
@@ -465,7 +469,7 @@ export function rasterizeRssiHybrid(
 
         const baseAlpha = colour[3];
         let alpha: number;
-        if (sample.status === 'INTERPOLATED') {
+        if (sample.status !== 'EXTRAPOLATED') {
           alpha = baseAlpha;
         } else {
           if (!showEstimated) continue;
@@ -482,7 +486,7 @@ export function rasterizeRssiHybrid(
       } else {
         const baseAlpha = maxAlpha;
         let alpha: number;
-        if (sample.status === 'INTERPOLATED') {
+        if (sample.status !== 'EXTRAPOLATED') {
           alpha = baseAlpha;
         } else {
           if (!showEstimated) continue;

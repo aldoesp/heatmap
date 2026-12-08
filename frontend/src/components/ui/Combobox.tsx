@@ -192,7 +192,7 @@ export function Combobox({
         aria-labelledby={label ? `${labelId} ${valueId}` : undefined}
         onClick={() => (open ? closeMenu(false) : openMenu())}
         onKeyDown={handleTriggerKeyDown}
-        className="flex h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-glass-border-soft bg-glass-bg-soft px-3 text-left text-sm text-text transition-colors duration-ui ease-ui hover:border-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+        className="flex h-11 w-full min-w-0 items-center gap-2 rounded-xl border border-glass-border-soft bg-glass-bg-soft px-3 text-left text-sm text-text transition-colors duration-ui ease-ui hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
       >
         <span className="shrink-0 text-text-dim" aria-hidden>
           {icon ?? <Radio size={16} strokeWidth={1.75} />}
@@ -211,7 +211,7 @@ export function Combobox({
       </button>
 
       {open && (
-        <div className="absolute left-0 right-0 z-50 mt-1 overflow-hidden rounded-xl border border-glass-border bg-[#111923] shadow-glass">
+        <div className="absolute left-0 right-0 z-50 mt-1 overflow-hidden rounded-xl border border-glass-border bg-popover shadow-glass">
           <div className="relative border-b border-glass-border-soft">
             <Search
               size={16}
@@ -273,7 +273,7 @@ export function Combobox({
                       selected
                         ? 'bg-accent-soft text-text'
                         : active
-                          ? 'bg-white/5 text-text'
+                          ? 'bg-hover text-text'
                           : 'text-text',
                     ].join(' ')}
                   >

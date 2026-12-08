@@ -24,7 +24,7 @@ describe('champ partagé carte / sonde', () => {
     assert.equal(meshes.length, 1);
     const field = buildCoverageField(meshes, zones, [], []);
     assert.equal(field.sample(15, 25).status, 'INTERPOLATED');
-    assert.equal(field.sample(40, 80).status, 'EXTRAPOLATED');
+    assert.equal(field.sample(40, 80).status, 'NO_DATA');
     assert.equal(field.sample(70, 30).status, 'NO_DATA');
     assert.equal(field.sample(50, 30).status, 'NO_DATA');
   });

@@ -4,6 +4,8 @@ import { Navbar } from "./components/layout/Navbar"
 import { UploadPage } from "./components/upload/UploadPage"
 import { useHashRoute } from "./hooks/useHashRoutes"
 import { startApiSync } from "./lib/apiSync"
+import { useTheme } from "./lib/theme"
+import { AccountPage } from "./components/account/AccountPage"
 
 const ScanPage = lazy(() =>
   import("./components/scan/ScanPage").then(({ ScanPage }) => ({ default: ScanPage }))
@@ -23,19 +25,18 @@ const SettingsPage = lazy(() =>
 const ChannelAnalyzerPage = lazy(() =>
   import("./components/channels/ChannelAnalyzerPage").then(({ ChannelAnalyzerPage }) => ({ default: ChannelAnalyzerPage }))
 )
-const AccountPage = lazy(() =>
-  import("./components/account/AccountPage").then(({ AccountPage }) => ({ default: AccountPage }))
-)
 function App() {
   const route = useHashRoute()
+  const { theme } = useTheme()
   useLayoutEffect(startApiSync, [])
 
   return (
-    <main className="relative min-h-screen overflow-x-clip bg-[#070b12]">
+    <main className="relative min-h-screen overflow-x-clip bg-bg">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
         <Particles
-          particleColors={["#ffffff"]}
-          particleCount={200}
+          key={theme}
+          particleColors={theme === "dark" ? ["#ffffff"] : ["#b6aea1"]}
+          particleCount={theme === "dark" ? 200 : 120}
           particleSpread={10}
           speed={0.1}
           particleBaseSize={100}

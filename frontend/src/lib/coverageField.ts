@@ -1,9 +1,11 @@
+import { createDirectionalField } from './directionalRssi.js';
+import { zoneVisibility } from './rssiLocalSupport.js';
 import { normalizedToPlanPixel, type NormalizedCoord } from './coords.js';
 import { buildZoneMask, GEOMETRY_EPSILON_PX, pointInPolygonPx, type ZoneMask } from './polygon.js';
 import {
   combineHybridFields,
   createHybridField,
-  EXTRAP_PENALTY_DB,
+  preferredHybridSample,
   type HybridField,
   type HybridSample,
 } from './rssiHybridField.js';
@@ -20,12 +22,6 @@ interface ZonedField {
 }
 
 type DataSample = Exclude<HybridSample, { status: 'NO_DATA' }>;
-
-function sampleScore(sample: DataSample): number {
-  return sample.status === 'INTERPOLATED'
-    ? sample.rssi
-    : sample.rssi - EXTRAP_PENALTY_DB * (1 - sample.confidence);
-}
 
 /**
  * Combine des champs dont plusieurs partagent la même zone. Le test
@@ -49,8 +45,7 @@ function combineZonedFields(
         generation = 1;
       }
 
-      let best: HybridSample | null = null;
-      let bestScore = Number.NEGATIVE_INFINITY;
+      let best: DataSample | null = null;
       for (const entry of entries) {
         const mask = masks[entry.maskIndex];
         if (maskGenerations[entry.maskIndex] !== generation) {
@@ -70,11 +65,7 @@ function combineZonedFields(
 
         const sample = entry.field.sample(xPx, yPx);
         if (sample.status === 'NO_DATA') continue;
-        const score = sampleScore(sample);
-        if (best === null || score > bestScore) {
-          best = sample;
-          bestScore = score;
-        }
+        best = preferredHybridSample(best, sample);
       }
       return best ?? { status: 'NO_DATA', rssi: null };
     },
@@ -88,7 +79,7 @@ export function buildCoverageField(
   apPositions: readonly Ap[],
   accessPoints: readonly AccessPoint[],
 ): HybridField {
-  const buildField = (mesh: InterpolationMesh): HybridField => {
+  const buildField = (mesh: InterpolationMesh, visibility?: ReturnType<typeof zoneVisibility>): HybridField => {
     const source = {
       bssid: mesh.scope.bssid,
       band: mesh.scope.band,
@@ -99,7 +90,7 @@ export function buildCoverageField(
         model: null,
         sample(x, y) {
           const sample = sampleTriangleMesh(mesh, x, y);
-          return sample.status === 'INTERPOLATED'
+          return sample.status === 'INTERPOLATED' && sample.supported
             ? { status: 'INTERPOLATED', rssi: sample.rssi, confidence: 1, source }
             : { status: 'NO_DATA', rssi: null };
         },
@@ -112,11 +103,11 @@ export function buildCoverageField(
     const ap = position && Number.isFinite(position.x) && Number.isFinite(position.y)
       ? normalizedToPlanPixel(position.x, position.y, mesh.width, mesh.height)
       : null;
-    return createHybridField(mesh, { ap });
+    return createHybridField(mesh, { ap, bounded: { visibility } });
   };
 
   if (polygons.length === 0) {
-    return combineHybridFields(meshes.map(buildField));
+    return combineHybridFields(meshes.map(mesh => buildField(mesh)));
   }
 
   const zoneById = new Map<string, Zone>();
@@ -125,6 +116,7 @@ export function buildCoverageField(
   }
   const maskIndexByGeometry = new Map<string, number | null>();
   const masks: ZoneMask[] = [];
+  const visibility: ReturnType<typeof zoneVisibility>[] = [];
   const entries: ZonedField[] = [];
 
   for (const mesh of meshes) {
@@ -136,11 +128,38 @@ export function buildCoverageField(
     if (maskIndex === undefined) {
       const mask = buildZoneMask(zone.vertices, mesh.width, mesh.height);
       maskIndex = mask ? masks.push(mask) - 1 : null;
+      if (mask) visibility.push(zoneVisibility(mask.pixels));
       maskIndexByGeometry.set(key, maskIndex);
     }
     if (maskIndex === null) continue;
-    entries.push({ field: buildField(mesh), maskIndex });
+    entries.push({ field: buildField(mesh, visibility[maskIndex]), maskIndex });
   }
 
   return combineZonedFields(entries, masks);
+}
+
+export function buildDirectionalCoverageField(
+  meshes: readonly InterpolationMesh[], polygons: readonly Zone[], maxDistancePx?: number,
+): HybridField {
+  const fields: HybridField[] = [];
+  for (const mesh of meshes) {
+    const zone = polygons.find(p => p.id === mesh.polygonId);
+    if (polygons.length && !zone) continue;
+    const field = createDirectionalField(mesh, { zone, maxDistancePx });
+    const source = { bssid: mesh.scope.bssid, surveyId: mesh.scope.surveyId, band: mesh.scope.band };
+    // Each group owns its scratch sample until the next synchronous evaluation.
+    const samples = {
+      MEASURED: { status: 'MEASURED' as const, confidence: 1, rssi: 0, source },
+      INTERPOLATED: { status: 'INTERPOLATED' as const, confidence: 1, rssi: 0, source },
+      EXTRAPOLATED: { status: 'EXTRAPOLATED' as const, confidence: 1, rssi: 0, source },
+    };
+    fields.push({ model: null, sample(x, y) {
+      const sample = field.sampleBorrowed(x, y);
+      if (sample.status === 'NO_DATA') return sample;
+      const result = samples[sample.status];
+      result.rssi = sample.rssi;
+      return result;
+    } });
+  }
+  return combineHybridFields(fields);
 }

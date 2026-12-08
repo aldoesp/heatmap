@@ -44,7 +44,9 @@ export function formatWifiBand(band: string): string {
 
 export function formatCalculation(calculation: string): string {
   if (calculation === 'regularized') return 'Régularisé';
+  if (calculation === 'directional') return 'Directionnel';
   if (calculation === 'hybrid') return 'Hybride existant';
+  if (calculation === 'idw') return 'IDW local expérimental';
   return calculation;
 }
 

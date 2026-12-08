@@ -24,6 +24,11 @@
   --color-glass-bg-fallback: rgba(17, 24, 32, 0.92);
   --color-glass-border: rgba(255, 255, 255, 0.1);
   --color-glass-border-soft: rgba(255, 255, 255, 0.07);
+  --color-popover: #111923;
+  --color-hover: rgba(255, 255, 255, 0.06);
+  --color-track: rgba(255, 255, 255, 0.1);
+  --color-on-accent: #04120c;
+  --color-overlay: rgba(0, 0, 0, 0.6);
   --font-ui: "IBM Plex Sans Variable", "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
   --blur-ui: 16px;
@@ -44,6 +49,107 @@
     from { transform: scale(0.7); opacity: 0; }
     to { transform: scale(1); opacity: 1; }
   }
+}
+
+:root {
+  --map-bg: #070b12;
+  --map-attribution-bg: #070b12;
+  --map-attribution-text: #8b98a5;
+  --map-label-bg: rgba(11, 15, 20, 0.82);
+  --map-label-text: #e6edf3;
+  --map-marker-bg: #0f151d;
+  --map-marker-text: #e6edf3;
+  --map-target-ring-bg: rgba(11, 15, 20, 0.55);
+  --map-scan-bg: rgba(9, 19, 24, 0.94);
+  --map-scan-shadow: rgba(7, 11, 18, 0.72);
+  --map-scan-text: #f1f5f9;
+  --map-ap-label-border: rgba(16, 185, 129, 0.45);
+  --map-zone-label-border: rgba(56, 189, 248, 0.45);
+  --map-vertex-border: #070b12;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --brand-ink: #993d30;
+  --brand-tint: #f8e9e2;
+  --brand-edge: #dfb4a7;
+  --radius-card: 14px;
+  --radius-panel: 14px;
+  --radius-item: 10px;
+  --color-bg: #f4f2ed;
+  --color-surface: rgba(52, 49, 43, 0.04);
+  --color-raised: #e6e3dc;
+  --color-line: rgba(52, 49, 43, 0.1);
+  --color-line-soft: #dedbd4;
+  --color-line-strong: rgba(52, 49, 43, 0.16);
+  --color-text: #262725;
+  --color-text-dim: #50534f;
+  --color-muted: #60645e;
+  --color-accent: #047857;
+  --color-accent-soft: rgba(4, 120, 87, 0.1);
+  --color-accent-border: rgba(4, 120, 87, 0.3);
+  --color-live: #15803d;
+  --color-live-soft: rgba(21, 128, 61, 0.12);
+  --color-warn: #b45309;
+  --color-warn-soft: rgba(180, 83, 9, 0.12);
+  --color-danger: #dc2626;
+  --color-danger-soft: rgba(220, 38, 38, 0.1);
+  --color-glass-bg: #faf9f6;
+  --color-glass-bg-soft: #ffffff;
+  --color-glass-bg-fallback: rgba(255, 255, 255, 0.96);
+  --color-glass-border: rgba(52, 49, 43, 0.1);
+  --color-glass-border-soft: #dedbd4;
+  --color-popover: #ffffff;
+  --color-hover: rgba(52, 49, 43, 0.05);
+  --color-track: rgba(52, 49, 43, 0.1);
+  --color-on-accent: #ffffff;
+  --color-overlay: rgba(52, 49, 43, 0.45);
+  --shadow-glass: 0 2px 8px rgba(52, 49, 43, 0.06);
+  --shadow-glass-light: 0 1px 2px rgba(52, 49, 43, 0.05);
+  --shadow-accent-soft: 0 0 0 1px rgba(4, 120, 87, 0.3), 0 12px 32px rgba(4, 120, 87, 0.12);
+  --shadow-panel: 0 1px 0 rgba(52, 49, 43, 0.04);
+  --map-bg: #eae8e2;
+  --map-attribution-bg: rgba(255, 255, 255, 0.9);
+  --map-attribution-text: #50534f;
+  --map-label-bg: rgba(255, 255, 255, 0.92);
+  --map-label-text: #262725;
+  --map-marker-bg: #ffffff;
+  --map-marker-text: #262725;
+  --map-target-ring-bg: rgba(255, 255, 255, 0.75);
+  --map-scan-bg: rgba(255, 255, 255, 0.95);
+  --map-scan-shadow: rgba(52, 49, 43, 0.18);
+  --map-scan-text: #262725;
+  --map-ap-label-border: rgba(4, 120, 87, 0.4);
+  --map-zone-label-border: rgba(2, 132, 199, 0.45);
+  --map-vertex-border: #ffffff;
+}
+
+:root[data-theme="light"] .shadow-glass {
+  --tw-shadow: 0 2px 8px rgba(52, 49, 43, 0.06);
+}
+
+:root[data-theme="light"] .shadow-accent-soft {
+  --tw-shadow: 0 0 0 1px rgba(4, 120, 87, 0.3), 0 12px 32px rgba(4, 120, 87, 0.12);
+}
+
+/* Keep navigation and primary actions independent of network status colors. */
+:root[data-theme="light"] :is(.main-nav, .btn-primary, .bg-accent.text-on-accent) {
+  --color-accent: var(--brand-ink);
+  --color-accent-soft: var(--brand-tint);
+  --color-accent-border: var(--brand-edge);
+}
+
+:root[data-theme="light"] .main-nav [aria-current="page"] {
+  background-color: var(--brand-tint);
+}
+
+:root[data-theme="light"] .main-nav .shadow-accent-soft {
+  box-shadow: none;
+}
+
+:root[data-theme="light"] ::selection {
+  color: var(--color-text);
+  background: var(--brand-edge);
 }
 
 @layer base {
@@ -129,7 +235,7 @@
   }
 
   .field {
-    @apply h-11 w-full rounded-item border border-glass-border bg-glass-bg-soft px-3 text-sm text-text placeholder:text-muted transition-colors duration-ui ease-ui hover:border-white/20 focus:border-accent focus:outline-none;
+    @apply h-11 w-full rounded-item border border-glass-border bg-glass-bg-soft px-3 text-sm text-text placeholder:text-muted transition-colors duration-ui ease-ui hover:border-line-strong focus:border-accent focus:outline-none;
   }
 
   .label {
@@ -137,7 +243,7 @@
   }
 
   .btn-primary {
-    @apply btn border-accent bg-accent text-bg hover:border-[#0ea472] hover:bg-[#0ea472];
+    @apply btn border-accent bg-accent text-on-accent hover:border-accent hover:bg-accent/90;
   }
 
   .btn-secondary {
@@ -159,19 +265,19 @@
 
 /* ============ Leaflet ============ */
 .leaflet-container {
-  background: #070b12;
+  background: var(--map-bg);
   font-family: var(--font-ui);
 }
 .leaflet-container:focus {
   outline: none;
 }
 .leaflet-control-attribution {
-  background: #070b12 !important;
-  color: #8b98a5 !important;
+  background: var(--map-attribution-bg) !important;
+  color: var(--map-attribution-text) !important;
   font-size: 10px !important;
 }
 .leaflet-control-attribution a {
-  color: #8b98a5 !important;
+  color: var(--map-attribution-text) !important;
 }
 
 .marker-target {
@@ -186,7 +292,7 @@
   inset: 3px;
   border: 2px solid #10b981;
   border-radius: 50%;
-  background: rgba(11, 15, 20, 0.55);
+  background: var(--map-target-ring-bg);
 }
 
 .marker-target__dot {
@@ -195,7 +301,7 @@
   left: 50%;
   width: 8px;
   height: 8px;
-  border: 2px solid #070b12;
+  border: 2px solid var(--map-vertex-border);
   border-radius: 50%;
   background: #10b981;
   transform: translate(-50%, -50%);
@@ -208,9 +314,9 @@
   height: 24px;
   border: 1.5px solid rgba(16, 185, 129, 0.65);
   border-radius: 50%;
-  background: rgba(9, 19, 24, 0.94);
-  box-shadow: 0 0 0 2px rgba(7, 11, 18, 0.72), 0 2px 6px rgba(0, 0, 0, 0.48);
-  color: #f1f5f9;
+  background: var(--map-scan-bg);
+  box-shadow: 0 0 0 2px var(--map-scan-shadow), 0 2px 6px rgba(0, 0, 0, 0.48);
+  color: var(--map-scan-text);
   font-family: var(--font-mono);
   font-size: 10px;
   font-weight: 600;
@@ -225,8 +331,8 @@
   height: 22px;
   border: 1px solid var(--color-line-strong);
   border-radius: 50%;
-  background: #0f151d;
-  color: #e6edf3;
+  background: var(--map-marker-bg);
+  color: var(--map-marker-text);
 }
 
 .marker-ap__label {
@@ -237,8 +343,8 @@
   padding: 1px 5px;
   border: 1px solid var(--color-line);
   border-radius: 4px;
-  background: rgba(11, 15, 20, 0.88);
-  color: #e6edf3;
+  background: var(--map-label-bg);
+  color: var(--map-label-text);
   font-family: var(--font-mono);
   font-size: 10px;
   line-height: 1.4;
@@ -246,11 +352,11 @@
 }
 
 .heatmap-ap-label {
-  background: rgba(11, 15, 20, 0.82);
-  border: 1px solid rgba(16, 185, 129, 0.45);
+  background: var(--map-label-bg);
+  border: 1px solid var(--map-ap-label-border);
   border-radius: 6px;
   box-shadow: none;
-  color: #e6edf3;
+  color: var(--map-label-text);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 500;
@@ -262,11 +368,11 @@
 }
 
 .polygon-zone-label {
-  background: rgba(11, 15, 20, 0.78);
-  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: var(--map-label-bg);
+  border: 1px solid var(--map-zone-label-border);
   border-radius: 6px;
   box-shadow: none;
-  color: #e6edf3;
+  color: var(--map-label-text);
   font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 500;
@@ -287,7 +393,7 @@
   display: block;
   width: 16px;
   height: 16px;
-  border: 2px solid #070b12;
+  border: 2px solid var(--map-vertex-border);
   border-radius: 50%;
   background: #22d3ee;
   box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35);
@@ -330,7 +436,7 @@
   height: 40px !important;
   line-height: 40px !important;
   background: transparent !important;
-  color: #e6edf3 !important;
+  color: var(--color-text) !important;
   font-size: 18px !important;
   border-bottom: 1px solid var(--color-glass-border-soft) !important;
   transition: background 200ms var(--ease-ui);
@@ -342,7 +448,7 @@
 
 .leaflet-control-zoom a:hover {
   background: var(--color-accent-soft) !important;
-  color: #10b981 !important;
+  color: var(--color-accent) !important;
 }
 
 .leaflet-control-zoom a.leaflet-disabled {

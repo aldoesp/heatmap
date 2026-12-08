@@ -97,19 +97,19 @@ describe('clés de raster', () => {
 });
 
 describe('cache d’affichage', () => {
-  it('retourne les mêmes images et métadonnées en régularisé, hybride et débit', async () => {
+  it('retourne les mêmes images et métadonnées en régularisé, hybride, directionnel et débit', async () => {
     const { cache, ports, load } = setup();
-    for (const settings of [base, input({ calculation: 'hybrid' }), input({ metric: 'speed' })]) {
+    for (const settings of [base, input({ calculation: 'hybrid' }), input({ calculation: 'directional' }), input({ metric: 'speed' })]) {
       const cold = await load(settings);
       const expected = render(settings);
       assert.deepEqual(cold.image, expected.image);
       assert.deepEqual(cold.metadata, expected.metadata);
       assert.deepEqual(await load(structuredClone(settings)), cold);
     }
-    assert.equal(ports.length, 3);
-    assert.deepEqual({ hits: cache.stats().hits, misses: cache.stats().misses }, { hits: 3, misses: 3 });
+    assert.equal(ports.length, 4);
+    assert.deepEqual({ hits: cache.stats().hits, misses: cache.stats().misses }, { hits: 4, misses: 4 });
     const updated = await load(varied(-88));
-    assert.equal(cache.stats().misses, 4);
+    assert.equal(cache.stats().misses, 5);
     assert.notDeepEqual(updated.image, (await load(base)).image);
   });
 
@@ -274,5 +274,53 @@ describe('cache d’affichage', () => {
     assert.equal(ports[1].terminated, true);
     assert.equal(ports[0].terminated, false);
     b.dispose();
+  });
+});
+
+it('sépare méthode, portée directionnelle et visibilité des estimations', () => {
+  const directional = input({ calculation: 'directional' });
+  const key = heatmapRasterKey(directional);
+  for (const change of [input(), { ...directional, directionalMaxDistancePx: 0 },
+    { ...directional, showEstimated: false }]) assert.notEqual(heatmapRasterKey(change), key);
+  assert.equal(key, heatmapRasterKey(structuredClone(directional)));
+});
+
+describe('lecture du raster précalculé', () => {
+  it('partage la lecture distante et remplit le cache sans créer de worker', async () => {
+    const prepared = render(base);
+    let reads = 0;
+    const { cache, ports } = setup({ readPrepared: async () => { reads++; return prepared; } });
+    const first = cache.acquire(base);
+    const second = cache.acquire(base);
+    assert.deepEqual((await first.result).image, prepared.image);
+    assert.deepEqual((await second.result).metadata, prepared.metadata);
+    const third = cache.acquire(base);
+    await third.result;
+    assert.equal(reads, 1);
+    assert.equal(ports.length, 0);
+    first.dispose(); second.dispose(); third.dispose();
+  });
+
+  it('calcule localement si le serveur est indisponible', async () => {
+    const { ports, load } = setup({ readPrepared: async () => { throw new Error('offline'); } });
+    assert.deepEqual((await load(base)).image, render(base).image);
+    assert.equal(ports.length, 1);
+  });
+
+  it('abandonne la requête au dernier désabonnement et ignore sa réponse tardive', async () => {
+    let resolve!: (result: HeatmapRenderResult | null) => void;
+    const pending = new Promise<HeatmapRenderResult | null>(done => { resolve = done; });
+    let aborted = false;
+    const { cache, ports } = setup({ readPrepared: (_key, _input, signal) => {
+      signal.addEventListener('abort', () => { aborted = true; });
+      return pending;
+    } });
+    const lease = cache.acquire(base);
+    lease.dispose();
+    resolve(null);
+    await assert.rejects(lease.result);
+    assert.equal(aborted, true);
+    assert.equal(ports.length, 0);
+    assert.equal(cache.stats().entries, 0);
   });
 });

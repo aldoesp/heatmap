@@ -1,3 +1,4 @@
+import { buildLocalRssiSupport, type zoneVisibility } from './rssiLocalSupport.js';
 import type { InterpolationMesh, GeometryPoint } from './triangulation.js';
 import {
   sampleTriangleMesh,
@@ -18,9 +19,17 @@ import {
 
 export const EXTRAP_PENALTY_DB = 12;
 
+type RssiSample<Status extends string> = {
+  status: Status;
+  rssi: number;
+  confidence: number;
+  source?: { bssid: string; band: string; surveyId: string | null };
+};
+
 export type HybridSample =
-  | { status: 'INTERPOLATED'; rssi: number; confidence: number; source?: { bssid: string; band: string; surveyId: string | null } }
-  | { status: 'EXTRAPOLATED'; rssi: number; confidence: number; source?: { bssid: string; band: string; surveyId: string | null } }
+  | RssiSample<'MEASURED'>
+  | RssiSample<'INTERPOLATED'>
+  | RssiSample<'EXTRAPOLATED'>
   | { status: 'NO_DATA'; rssi: null };
 
 export interface HybridField {
@@ -34,23 +43,30 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+type DataSample = Exclude<HybridSample, { status: 'NO_DATA' }>;
+const priority = { MEASURED: 2, INTERPOLATED: 1, EXTRAPOLATED: 0 };
+
+export function preferredHybridSample(best: DataSample | null, candidate: DataSample): DataSample {
+  if (!best) return candidate;
+  if (candidate.status !== best.status) {
+    return priority[candidate.status] > priority[best.status] ? candidate : best;
+  }
+  if (candidate.status === 'EXTRAPOLATED') {
+    const score = (s: DataSample) => s.rssi - EXTRAP_PENALTY_DB * (1 - s.confidence);
+    return score(candidate) > score(best) ? candidate : best;
+  }
+  return candidate.rssi > best.rssi ? candidate : best;
+}
+
 export function combineHybridFields(fields: HybridField[]): HybridField {
   return {
     model: null,
     sample(xPx: number, yPx: number): HybridSample {
-      let best: HybridSample | null = null;
-      let bestScore = Number.NEGATIVE_INFINITY;
+      let best: DataSample | null = null;
       for (const field of fields) {
         const sample = field.sample(xPx, yPx);
         if (sample.status === 'NO_DATA') continue;
-        const score =
-          sample.status === 'INTERPOLATED'
-            ? sample.rssi
-            : sample.rssi - EXTRAP_PENALTY_DB * (1 - sample.confidence);
-        if (best === null || score > bestScore) {
-          best = sample;
-          bestScore = score;
-        }
+        best = preferredHybridSample(best, sample);
       }
       return best ?? { status: 'NO_DATA', rssi: null };
     },
@@ -59,7 +75,7 @@ export function combineHybridFields(fields: HybridField[]): HybridField {
 
 export function createHybridField(
   mesh: InterpolationMesh,
-  options: { ap: ApPosition | null; decayFactor?: number }
+  options: { ap: ApPosition | null; decayFactor?: number; bounded?: { visibility: ReturnType<typeof zoneVisibility> } }
 ): HybridField {
   const decayFactor = options.decayFactor ?? 3;
 
@@ -101,7 +117,9 @@ export function createHybridField(
     vMax = 0;
   }
 
-  const Lraw = medianNearestNeighborDistancePx(mesh.points) * decayFactor;
+  const spacing = mesh.supportThresholdPx / 3;
+  const support = options.bounded ? buildLocalRssiSupport(mesh.points, options.bounded.visibility, spacing) : undefined;
+  const Lraw = (support ? spacing : medianNearestNeighborDistancePx(mesh.points)) * decayFactor;
   const L = Lraw === 0 ? 1 : Lraw;
 
   function sample(xPx: number, yPx: number): HybridSample {
@@ -126,6 +144,9 @@ export function createHybridField(
         return { status: 'INTERPOLATED', rssi: meshSample.rssi, confidence: 1, source };
       }
     }
+
+    const secondDistance = support?.secondDistanceSquared(xPx, yPx);
+    if (secondDistance === Infinity) return { status: 'NO_DATA', rssi: null };
 
     let candidates = borderTriangles;
     if (meshSample.status === 'INTERPOLATED' && !meshSample.supported) {
@@ -170,7 +191,7 @@ export function createHybridField(
       v = wa * rA + wb * rB + wc * rC;
       v = clamp(v, vMin, vMax);
       const rssi = clampRssi(predictPathLossRaw(model, xPx, yPx) + v);
-      return { status: 'EXTRAPOLATED', rssi, confidence: Math.exp(-dMin / L), source };
+      return { status: 'EXTRAPOLATED', rssi, confidence: Math.exp(-(secondDistance === undefined ? dMin : Math.sqrt(secondDistance)) / L), source };
     }
 
     v = wa * best.a.rssi + wb * best.b.rssi + wc * best.c.rssi;
@@ -178,7 +199,7 @@ export function createHybridField(
     return {
       status: 'EXTRAPOLATED',
       rssi: clampRssi(v),
-      confidence: Math.exp(-dMin / L),
+      confidence: Math.exp(-(secondDistance === undefined ? dMin : Math.sqrt(secondDistance)) / L),
       source,
     };
   }

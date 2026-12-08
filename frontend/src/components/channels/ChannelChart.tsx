@@ -128,8 +128,8 @@ export function ChannelChart({
         y={MARGIN.top}
         width={plotWidth}
         height={plotHeight}
-        fill="rgba(255,255,255,0.012)"
-        stroke="rgba(255,255,255,0.08)"
+        fill="var(--color-surface)"
+        stroke="var(--color-line)"
         rx={8}
       />
 
@@ -140,14 +140,14 @@ export function ChannelChart({
             x2={WIDTH - MARGIN.right}
             y1={y(rssi)}
             y2={y(rssi)}
-            stroke={rssi === RSSI_MIN || rssi === RSSI_MAX ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.05)'}
+            stroke={rssi === RSSI_MIN || rssi === RSSI_MAX ? 'var(--color-line-strong)' : 'var(--color-line-soft)'}
           />
           <text
             x={MARGIN.left - 9}
             y={y(rssi) + 4}
             textAnchor="end"
             fontSize={11}
-            fill="#8b98a5"
+            fill="var(--color-text-dim)"
             fontFamily="var(--font-mono)"
           >
             {rssi}
@@ -162,14 +162,14 @@ export function ChannelChart({
             x2={x(channel)}
             y1={MARGIN.top}
             y2={MARGIN.top + plotHeight}
-            stroke="rgba(255,255,255,0.045)"
+            stroke="var(--color-line-soft)"
           />
           <text
             x={x(channel)}
             y={MARGIN.top + plotHeight + 19}
             textAnchor="middle"
             fontSize={11}
-            fill="#8b98a5"
+            fill="var(--color-text-dim)"
             fontFamily="var(--font-mono)"
           >
             {channel}
@@ -182,7 +182,7 @@ export function ChannelChart({
         y={MARGIN.top + plotHeight / 2}
         textAnchor="middle"
         fontSize={11}
-        fill="#8b98a5"
+        fill="var(--color-text-dim)"
         transform={`rotate(-90 14 ${MARGIN.top + plotHeight / 2})`}
       >
         Puissance (dBm)
@@ -192,7 +192,7 @@ export function ChannelChart({
         y={HEIGHT - 5}
         textAnchor="middle"
         fontSize={11}
-        fill="#8b98a5"
+        fill="var(--color-text-dim)"
       >
         Canal
       </text>
@@ -267,14 +267,14 @@ export function ChannelChart({
             width={tooltip.width}
             height={tooltip.height}
             rx={8}
-            fill="#0b1119"
-            stroke="rgba(255,255,255,0.14)"
+            fill="var(--color-popover)"
+            stroke="var(--color-line-strong)"
           />
           <text
             x={tooltip.x + 10}
             y={tooltip.y + 18}
             fontSize={12}
-            fill="#e6edf3"
+            fill="var(--color-text)"
             fontWeight={500}
           >
             {truncate(networkLabel(hovered), 27)}
@@ -283,7 +283,7 @@ export function ChannelChart({
             x={tooltip.x + 10}
             y={tooltip.y + 35}
             fontSize={10}
-            fill="#8b98a5"
+            fill="var(--color-text-dim)"
             fontFamily="var(--font-mono)"
           >
             {hovered.bssid}
@@ -292,7 +292,7 @@ export function ChannelChart({
             x={tooltip.x + 10}
             y={tooltip.y + 52}
             fontSize={10}
-            fill="#8b98a5"
+            fill="var(--color-text-dim)"
             fontFamily="var(--font-mono)"
           >
             canal {hovered.channel} · {hovered.rssi} dBm · {hovered.widthEstimated ? '~' : ''}
@@ -330,7 +330,7 @@ function SelectedTag({
         width={width}
         height={height}
         rx={8}
-        fill="#0b1119"
+        fill="var(--color-popover)"
         stroke={colour}
         strokeOpacity={0.5}
       />

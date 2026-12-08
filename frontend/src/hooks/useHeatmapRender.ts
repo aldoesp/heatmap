@@ -1,3 +1,4 @@
+import { readPreparedRaster } from '../lib/readPreparedRaster';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createHeatmapDisplayCache } from '../lib/heatmapRasterCache';
 import { createHeatmapWorkerPort } from '../lib/heatmapWorkerClient';
@@ -19,7 +20,7 @@ function imageUrl(image: HeatmapImage): Promise<string | null> {
 }
 
 const EMPTY_METADATA: HeatmapMetadata = { bssids: [], uncoveredZones: [] };
-const displayCache = createHeatmapDisplayCache(createHeatmapWorkerPort);
+const displayCache = createHeatmapDisplayCache(createHeatmapWorkerPort, { readPrepared: readPreparedRaster });
 type DisplaySession = Omit<ReturnType<typeof displayCache.acquire>, 'result'>;
 
 export function useHeatmapRender(input: HeatmapRenderInput | null) {

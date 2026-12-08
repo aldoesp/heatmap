@@ -13,15 +13,17 @@ const DB_PATH =
 
 let db = null;
 
-export function getDb() {
+export function getDb({ initialize = true } = {}) {
   if (db) return db;
   mkdirSync(path.dirname(DB_PATH), { recursive: true });
   db = new Database(DB_PATH);
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
-  const schema = readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
-  db.exec(schema);
-  migrate(db);
+  if (initialize) {
+    const schema = readFileSync(path.join(__dirname, 'schema.sql'), 'utf8');
+    db.exec(schema);
+    migrate(db);
+  }
   return db;
 }
 
@@ -40,7 +42,13 @@ function migrate(db) {
   if (!scanPoints.includes('is_enabled')) {
     db.exec('ALTER TABLE scan_points ADD COLUMN is_enabled INTEGER NOT NULL DEFAULT 1');
   }
+  if (!columnsOf('plans').includes('meters_per_pixel')) {
+    db.exec('ALTER TABLE plans ADD COLUMN meters_per_pixel REAL');
+  }
   const scans = columnsOf('scans');
+  if (!scans.includes('gateway_jitter_ms')) {
+    db.exec('ALTER TABLE scans ADD COLUMN gateway_jitter_ms REAL');
+  }
   if (!scans.includes('gateway_ip')) {
     db.exec('ALTER TABLE scans ADD COLUMN gateway_ip TEXT DEFAULT NULL');
   }

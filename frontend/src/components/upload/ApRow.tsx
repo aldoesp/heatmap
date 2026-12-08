@@ -64,7 +64,7 @@ export function ApRow({
           : 'border-transparent hover:bg-glass-bg',
       ].join(' ')}
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[11px] font-semibold text-bg">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-[11px] font-semibold text-on-accent">
         {String(index).padStart(2, '0')}
       </span>
 

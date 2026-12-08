@@ -59,25 +59,31 @@ export function PreviewCard({
           .filter(Boolean)
           .join(' ')}
       >
-        {/* L'image est servie par le backend via imageUrl (URL serveur) */}
-        <img
-          ref={imgRef}
-          src={imageUrl}
-          alt="Aperçu du plan"
-          draggable={false}
-          className="block max-w-full max-h-[40vh] lg:max-h-[60vh] object-contain select-none pointer-events-none"
-        />
-        {accessPoints.map((ap, i) => (
-          <ApMarker
-            key={ap.id}
-            ap={ap}
-            index={i + 1}
-            selected={selectedApId === ap.id}
-            frameRef={imgRef}
-            onSelect={onSelect}
-            onMove={onMove}
+        {/* Le conteneur des marqueurs doit avoir exactement la taille de l'image. */}
+        <div
+          className="relative min-w-0 max-w-full shrink-0 [--preview-max-height:40vh] lg:[--preview-max-height:60vh]"
+          style={{ width: `min(100%, ${width}px, calc(var(--preview-max-height) * ${width / height}))` }}
+        >
+          {/* L'image est servie par le backend via imageUrl (URL serveur) */}
+          <img
+            ref={imgRef}
+            src={imageUrl}
+            alt="Aperçu du plan"
+            draggable={false}
+            className="block w-full h-auto select-none pointer-events-none"
           />
-        ))}
+          {accessPoints.map((ap, i) => (
+            <ApMarker
+              key={ap.id}
+              ap={ap}
+              index={i + 1}
+              selected={selectedApId === ap.id}
+              frameRef={imgRef}
+              onSelect={onSelect}
+              onMove={onMove}
+            />
+          ))}
+        </div>
       </div>
 
       <div className="surface flex flex-wrap items-center justify-between gap-3 px-3 py-2">

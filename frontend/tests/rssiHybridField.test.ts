@@ -68,14 +68,14 @@ describe('combineHybridFields', () => {
     sample: () => sample,
   });
 
-  it('INTERPOLATED -80 contre EXTRAPOLATED -50 (confidence 0.5) -> EXTRAPOLATED -50 gagne', () => {
+  it('une interpolation à -80 reste prioritaire sur une extrapolation à -50', () => {
     const combined = combineHybridFields([
       fakeField({ status: 'INTERPOLATED', rssi: -80, confidence: 1 }),
       fakeField({ status: 'EXTRAPOLATED', rssi: -50, confidence: 0.5 }),
     ]);
     const sample = combined.sample(0, 0);
-    assert.equal(sample.status, 'EXTRAPOLATED');
-    if (sample.status === 'EXTRAPOLATED') assert.equal(sample.rssi, -50);
+    assert.equal(sample.status, 'INTERPOLATED');
+    assert.equal(sample.rssi, -80);
   });
 
   it('INTERPOLATED -60 contre EXTRAPOLATED -50 (confidence 0.1) -> INTERPOLATED gagne', () => {
@@ -122,10 +122,8 @@ describe('combineHybridFields', () => {
       fakeField({ status: 'EXTRAPOLATED', rssi: -50, confidence: 0.5, source: { bssid: 'aa:bb:cc:dd:ee:02', band: '5GHz', surveyId: 's1' } }),
     ]);
     const sample = combined.sample(0, 0);
-    assert.equal(sample.status, 'EXTRAPOLATED');
-    if (sample.status === 'EXTRAPOLATED') {
-      assert.equal(sample.rssi, -50);
-      assert.deepEqual(sample.source, { bssid: 'aa:bb:cc:dd:ee:02', band: '5GHz', surveyId: 's1' });
-    }
+    assert.equal(sample.status, 'INTERPOLATED');
+    assert.equal(sample.rssi, -90);
+    assert.deepEqual(sample.source, { bssid: 'aa:bb:cc:dd:ee:01', band: '2.4GHz', surveyId: null });
   });
 });

@@ -61,6 +61,8 @@ import { buildColourLut, colourLutToCssGradient, lutColourForRssi, rssiToPositio
 import { createPlanPngBlob, downloadBlob, exportPlanPng, planPngFileName } from '../../lib/exportPng';
 import { EXPORT_RASTER_DIMENSION } from '../../lib/heatmapRaster';
 
+const directionalDescription = "Interpolation barycentrique à l'intérieur du maillage et extrapolation directionnelle contrôlée à partir des triangles de bord.";
+
 function MapSetup({
   width,
   height,
@@ -127,16 +129,16 @@ function ZoomControl() {
             type="button"
             aria-label="Zoomer"
             onClick={() => map.zoomIn(0.5)}
-            className="h-11 w-11 inline-flex items-center justify-center text-text hover:bg-white/10 transition-colors"
+            className="h-11 w-11 inline-flex items-center justify-center text-text hover:bg-hover transition-colors"
           >
             <Plus size={18} strokeWidth={1.75} aria-hidden />
           </button>
-          <div className="h-px bg-white/10" />
+          <div className="h-px bg-track" />
           <button
             type="button"
             aria-label="Dézoomer"
             onClick={() => map.zoomOut(0.5)}
-            className="h-11 w-11 inline-flex items-center justify-center text-text hover:bg-white/10 transition-colors"
+            className="h-11 w-11 inline-flex items-center justify-center text-text hover:bg-hover transition-colors"
           >
             <Minus size={18} strokeWidth={1.75} aria-hidden />
           </button>
@@ -838,9 +840,7 @@ export function HeatmapPage() {
     const uncovered = rendering.metadata.uncoveredZones;
     if (showingSpeed || !uncovered.length) return null;
     const labels = uncovered.map(zone => `Zone ${zone.zoneNumber} (${zone.reason})`);
-    return labels.length === 1
-      ? `${labels[0]} : la zone reste transparente.`
-      : `${labels.join(' · ')} : ces zones restent transparentes.`;
+    return labels.join(' · ');
   }, [showingSpeed, rendering.metadata.uncoveredZones]);
 
   const stats = useMemo(() => {
@@ -873,7 +873,7 @@ export function HeatmapPage() {
           onClick={() => {
             location.hash = '#/upload';
           }}
-          className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-bg font-medium text-[15px]"
+          className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-on-accent font-medium text-[15px]"
         >
           Importer un plan
         </button>
@@ -904,7 +904,7 @@ export function HeatmapPage() {
   const estimatedRgb = lutColourForRssi(rssiLut, -67);
   const estimatedColor = `rgb(${estimatedRgb[0]}, ${estimatedRgb[1]}, ${estimatedRgb[2]})`;
   const showEstimatedControls =
-    !showingSpeed && rows.length > 0 && (calculation === 'regularized' || visiblePolygons.length > 0);
+    !showingSpeed && rows.length > 0 && (calculation !== 'hybrid' || visiblePolygons.length > 0);
   const isEmpty = !dataLoading && (showingSpeed ? speedRows.length === 0 : rows.length === 0);
 
   const emptyMessage = showingSpeed
@@ -956,7 +956,7 @@ export function HeatmapPage() {
         )}
         <button type="button" aria-expanded={showDisplayOptions} aria-controls="heatmap-display-options"
           onClick={() => setShowDisplayOptions((value) => !value)}
-          className="mt-3 min-h-11 w-full rounded-xl border border-glass-border-soft px-3 text-sm text-text hover:bg-white/5">
+          className="mt-3 min-h-11 w-full rounded-xl border border-glass-border-soft px-3 text-sm text-text hover:bg-hover">
           {showDisplayOptions ? 'Masquer les réglages avancés' : 'Réglages avancés'}{!showDisplayOptions && (bssid || onlyConnected) ? ' · filtre actif' : ''}
         </button>
         <div id="heatmap-display-options" hidden={!showDisplayOptions} className="mt-3 space-y-3">
@@ -975,17 +975,18 @@ export function HeatmapPage() {
             />
             <fieldset className="min-w-0">
               <legend className="mb-1.5 text-xs text-text-dim">Méthode de calcul</legend>
-              <div className="grid grid-cols-2 gap-1 rounded-xl border border-glass-border-soft bg-black/15 p-1" role="group" aria-label="Méthode de calcul de couverture">
+              <div className="grid grid-cols-2 gap-1 rounded-xl border border-glass-border-soft bg-track p-1" role="group" aria-label="Méthode de calcul de couverture">
                 {([
                   { value: 'regularized', label: 'Régularisé', help: 'Lisse le signal et estime au-delà des points.' },
                   { value: 'hybrid', label: 'Hybride', help: 'Privilégie les mesures proches.' },
+                  { value: 'directional', label: 'Directionnel', help: directionalDescription },
                 ] as const).map((option) => {
                   const active = calculation === option.value;
                   return (
                     <button key={option.value} type="button" aria-pressed={active}
                       aria-label={`${option.label} : ${option.help}`}
-                      onClick={() => setCalculation(option.value as RssiCalculation)}
-                      className={`min-h-11 rounded-lg px-2 text-xs font-medium transition-colors sm:text-sm ${active ? 'border border-accent-border bg-accent-soft text-accent shadow-sm' : 'border border-transparent text-text-dim hover:bg-white/5 hover:text-text'}`}>
+                      onClick={() => setCalculation(option.value)}
+                      className={`${option.value === 'directional' ? 'col-span-2' : ''} min-h-11 rounded-lg px-2 text-xs font-medium transition-colors sm:text-sm ${active ? 'border border-accent-border bg-accent-soft text-accent shadow-sm' : 'border border-transparent text-text-dim hover:bg-hover hover:text-text'}`}>
                       {option.label}
                     </button>
                   );
@@ -994,7 +995,9 @@ export function HeatmapPage() {
               <p className="mt-1.5 min-h-8 text-[11px] leading-relaxed text-text-dim" aria-live="polite">
                 {calculation === 'regularized'
                   ? 'Carte lissée, avec estimation possible hors des points mesurés.'
-                  : 'Combine les mesures proches et limite les estimations éloignées.'}
+                  : calculation === 'directional'
+                    ? directionalDescription
+                    : 'Combine les mesures proches et limite les estimations éloignées.'}
               </p>
             </fieldset>
           </>}
@@ -1262,7 +1265,7 @@ export function HeatmapPage() {
                           disabled={polygonBusy}
                           aria-label="Annuler la suppression"
                           title="Annuler"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-dim hover:bg-white/5 hover:text-text disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-dim hover:bg-hover hover:text-text disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <X size={16} strokeWidth={1.75} aria-hidden />
                         </button>
@@ -1283,7 +1286,7 @@ export function HeatmapPage() {
                           disabled={polygonBusy}
                           aria-label={`Modifier la zone ${zoneNumber ?? ''}`}
                           title="Modifier les sommets"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-dim hover:bg-white/5 hover:text-text disabled:opacity-40 disabled:cursor-not-allowed"
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-dim hover:bg-hover hover:text-text disabled:opacity-40 disabled:cursor-not-allowed"
                         >
                           <Pencil size={16} strokeWidth={1.75} aria-hidden />
                         </button>
@@ -1361,7 +1364,7 @@ export function HeatmapPage() {
             onClick={() => {
               location.hash = '#/scan';
             }}
-            className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-bg font-medium text-[15px]"
+            className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-on-accent font-medium text-[15px]"
           >
             Prendre des mesures
           </button>
@@ -1449,7 +1452,7 @@ export function HeatmapPage() {
                   center={dataToLatLng(point.x, point.y, plan.width, plan.height)} radius={4}
                   bubblingMouseEvents={false}
                   pathOptions={{ color: '#fff', weight: 2, fillColor: '#0d1319', fillOpacity: 1 }}>
-                  <Tooltip direction="top">Mesure · {formatValue(point.value)}</Tooltip>
+                  <Tooltip className="measurement-tooltip" direction="top">Mesure · {formatValue(point.value)}</Tooltip>
                 </CircleMarker>
               ))}
               {visibleAccessPoints.map((ap) => (
@@ -1502,7 +1505,7 @@ export function HeatmapPage() {
 
           <p className="mt-3 rounded-xl border border-glass-border-soft px-3 py-2 text-xs leading-relaxed text-text-dim">
             Les points indiquent les mesures. Les couleurs entre les points sont estimées.
-            {!showingSpeed && calculation === 'regularized' && ' Les hachures signalent une estimation au-delà des points mesurés.'}
+            {!showingSpeed && calculation !== 'hybrid' && ' Les hachures signalent une estimation au-delà des points mesurés.'}
             {' '}Une zone sans couleur ne signifie pas un signal faible : elle peut manquer de mesures ou être exclue de l’affichage. Ajoute des mesures pour la vérifier.
           </p>
 
@@ -1511,7 +1514,7 @@ export function HeatmapPage() {
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
             {showingSpeed ? (
               <>
-                <div className="flex h-3 rounded-full overflow-hidden border border-white/10 min-w-64 flex-1 max-w-120">
+                <div className="flex h-3 rounded-full overflow-hidden border border-line min-w-64 flex-1 max-w-120">
                   {activeBands
                     .slice()
                     .reverse()
@@ -1528,7 +1531,7 @@ export function HeatmapPage() {
             ) : (
               <>
                 <div className="min-w-64 flex-1 max-w-120" aria-label="Échelle du signal de −100 à −40 dBm">
-                  <div className="h-3 rounded-full border border-white/10"
+                  <div className="h-3 rounded-full border border-line"
                     style={{ backgroundImage: legendGradient, opacity: layerOpacity }} aria-hidden />
                   <div className="relative mt-1 h-5 text-[10px] text-text-dim font-mono" aria-hidden>
                     {[RSSI_MIN, -85, -75, -67, -55, RSSI_MAX].map((value, index, values) => (
@@ -1568,15 +1571,15 @@ export function HeatmapPage() {
               <>
                 <span className="inline-flex items-center gap-1.5 text-[12px] text-text-dim font-mono">
                   <span
-                    className="inline-block w-3 h-3 rounded-full border border-white/20"
+                    className="inline-block w-3 h-3 rounded-full border border-line-strong"
                     style={{
                       backgroundColor: estimatedColor,
-                      backgroundImage: calculation === 'regularized' ? 'repeating-linear-gradient(135deg, transparent 0 3px, #ffffff99 3px 4px)' : undefined,
-                      opacity: calculation === 'regularized' ? .8 : .45,
+                      backgroundImage: calculation !== 'hybrid' ? 'repeating-linear-gradient(135deg, transparent 0 3px, #ffffff99 3px 4px)' : undefined,
+                      opacity: calculation !== 'hybrid' ? .8 : .45,
                     }}
                     aria-hidden
                   />
-                  {calculation === 'regularized' ? 'extrapolation · trame' : 'estimé · transparence variable'}
+                  {calculation !== 'hybrid' ? 'extrapolation · trame' : 'estimé · transparence variable'}
                 </span>
                 <button
                   type="button"
@@ -1590,7 +1593,7 @@ export function HeatmapPage() {
                       'relative inline-flex h-4 w-7 items-center rounded-full border transition-colors',
                       showEstimated
                         ? 'bg-accent-soft border-accent-border'
-                        : 'bg-white/5 border-glass-border-soft',
+                        : 'bg-hover border-glass-border-soft',
                     ].join(' ')}
                     aria-hidden
                   >
