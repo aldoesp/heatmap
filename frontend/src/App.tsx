@@ -61,7 +61,8 @@ function App({ user }: {user: User}) {
         {route === 'releves' && <SurveysPage />}
         {route === 'heatmap' && <HeatmapPage />}
         {route === 'channels' && <ChannelAnalyzerPage />}
-        {route === 'settings' && <SettingsPage user={user} onLogout={logout} />}
+        {route === 'settings' && <SettingsPage />}
+        {route === 'account' && <section className="page-shell"><p className="label mb-2">Espace personnel</p><h1 className="page-title">Mon compte</h1><div className="surface mt-5 max-w-xl p-5"><dl className="grid gap-4"><div><dt className="label mb-1">Nom</dt><dd>{user.name}</dd></div><div><dt className="label mb-1">Adresse e-mail</dt><dd>{user.email}</dd></div></dl><button className="btn-secondary mt-5" type="button" onClick={() => void logout()}>Se déconnecter</button></div></section>}
       </Suspense>
       {route === 'upload' && <UploadPage />}
       </div>

@@ -5,6 +5,7 @@ import {
   Flame,
   Radio,
   Settings,
+  UserRound,
   Wifi,
   Sun,
   Moon,
@@ -26,6 +27,7 @@ const NAV_ITEMS: NavItem[] = [
   { route: 'surveys', label: 'Relevés', Icon: ClipboardList },
   { route: 'heatmap', label: 'Couverture', Icon: Flame },
   { route: 'settings', label: 'Paramètres', Icon: Settings },
+  { route: 'account', label: 'Compte', Icon: UserRound },
 ];
 
 export function Navbar() {

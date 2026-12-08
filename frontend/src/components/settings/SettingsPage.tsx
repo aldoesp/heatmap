@@ -26,7 +26,7 @@ import {
 } from '../../lib/heatmapColours';
 
 import { BackupRestore } from './BackupRestore';
-import type { User } from '../../lib/auth';
+import { BackupExport } from './BackupExport';
 
 const SETTINGS_CATEGORIES = [
   {
@@ -54,12 +54,6 @@ const SETTINGS_CATEGORIES = [
     "words": "apparence thème theme clair sombre mode nuit jour système"
   },
   {
-    key: 'account',
-    label: 'Compte',
-    subtitle: 'Profil et accès',
-    words: 'compte profil nom adresse e-mail email connexion déconnexion mot de passe'
-  },
-  {
     key: 'backup',
     label: 'Sauvegarde',
     subtitle: 'Importer et restaurer',
@@ -70,7 +64,7 @@ type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['key'];
 
 const BSSID_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
 
-export function SettingsPage({ user, onLogout }: { user: User; onLogout: () => Promise<void> }) {
+export function SettingsPage() {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [iperf, setIperf] = useState<{ available: boolean; version: string | null } | null>(null);
   const [settings, setSettings] = useState<AppSettings>({ iperf_server: '', iperf_duration_s: '', scan_mode: '', heatmap_colours: '' });
@@ -424,16 +418,7 @@ export function SettingsPage({ user, onLogout }: { user: User; onLogout: () => P
           </nav>
         </aside>
         <div className="min-w-0 flex flex-col gap-4">
-        {activeSection === 'account' && <section className="surface p-4 lg:p-5">
-          <h2 className="text-sm font-medium mb-1">Mon compte</h2>
-          <p className="text-sm text-text-dim mb-4">Informations de ton espace Wi-Fi Heatmapper.</p>
-          <dl className="grid gap-3 sm:grid-cols-2">
-            <div><dt className="label mb-1">Nom</dt><dd className="text-sm">{user.name}</dd></div>
-            <div><dt className="label mb-1">Adresse e-mail</dt><dd className="text-sm">{user.email}</dd></div>
-          </dl>
-          <button className="btn-secondary mt-5" type="button" onClick={() => void onLogout()}>Se déconnecter</button>
-        </section>}
-        {activeSection === 'backup' && <BackupRestore />}
+        {activeSection === 'backup' && <div className="flex flex-col gap-4"><BackupExport /><BackupRestore /></div>}
         <section style={{ display: activeSection === 'scan' ? undefined : 'none' }} className="surface p-4 lg:p-5">
           <h2 className="text-sm font-medium mb-1">Mode et serveur</h2>
           <p className="text-[13px] text-text-dim mb-4">
