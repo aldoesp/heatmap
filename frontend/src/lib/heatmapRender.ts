@@ -2,7 +2,7 @@ import type { HeatmapRow } from '../types/api.js';
 import type { PlanReference } from './triangulation.js';
 import { buildRssiMeshes, findUncoveredZones, type RssiPolygonConstraint, type UncoveredZone } from './heatmapRssi.js';
 import { buildRegularizedRssiField, type RssiCalculation } from './regularizedRssi.js';
-import { buildCoverageField } from './coverageField.js';
+import { buildDirectionalCoverageField, buildCoverageField } from './coverageField.js';
 import { rasterizeRegularizedRssi, type RssiContour } from './regularizedRaster.js';
 import {
   chooseRasterSize,
@@ -13,6 +13,7 @@ import {
   type RssiRaster,
 } from './heatmapRaster.js';
 import { buildZoneMask, pointInPolygonPx } from './polygon.js';
+import { indexMeasuredRssi } from './measuredRssi.js';
 import type { HybridSample } from './rssiHybridField.js';
 
 export interface CoveragePoint { x: number; y: number; value: number }
@@ -20,7 +21,8 @@ export interface CoverageBand { min: number; color: string }
 
 export interface HeatmapRenderInput {
   metric: 'rssi' | 'speed';
-  calculation: RssiCalculation;
+  calculation: RssiCalculation | 'idw'; // IDW is retained for internal experiments.
+  directionalMaxDistancePx?: number;
   plan: PlanReference;
   measurements: HeatmapRow[];
   points: CoveragePoint[];
@@ -110,16 +112,22 @@ function rasterizeSpeed(input: HeatmapRenderInput): HeatmapImage {
 function fitRssi(input: HeatmapRenderInput) {
   const { plan, measurements, polygons } = input;
   const model = buildRssiMeshes(measurements, plan, { polygons });
-  const field = input.calculation === 'regularized'
-    ? buildRegularizedRssiField(measurements, plan, polygons, model.meshes)
+  const field = input.calculation === 'directional'
+    ? buildDirectionalCoverageField(model.meshes, polygons, input.directionalMaxDistancePx)
+    : input.calculation !== 'hybrid'
+    ? buildRegularizedRssiField(measurements, plan, polygons, model.meshes, 1, input.calculation)
     : buildCoverageField(model.meshes, polygons, input.apPositions, input.accessPoints);
-  return { model, field };
+  const measured = indexMeasuredRssi(measurements, plan, polygons, heatmapRasterSize(input));
+  const sample = (x: number, y: number) => measured.sampleAt(x, y) ?? field.sample(x, y);
+  return { model, measured, field: { ...field, sample } };
 }
 
 const noData = (): HybridSample => ({ status: 'NO_DATA', rssi: null });
 
 export function prepareHeatmapProbe(input: HeatmapRenderInput): (x: number, y: number) => HybridSample {
-  return input.metric === 'speed' ? noData : fitRssi(input).field.sample;
+  if (input.metric === 'speed') return noData;
+  const field = fitRssi(input).field;
+  return (x, y) => ({ ...field.sample(x, y) });
 }
 
 /** Called in a worker. The raster and hover probe share the same fitted field. */
@@ -130,17 +138,17 @@ export function createHeatmapRender(input: HeatmapRenderInput): HeatmapRenderRes
       sample: noData };
   }
   const { plan, polygons, lut, showEstimated } = input;
-  const { model, field } = fitRssi(input);
+  const { model, measured, field } = fitRssi(input);
   const size = heatmapRasterSize(input);
   let image: HeatmapImage;
-  if (input.calculation === 'regularized') {
-    image = rasterizeRegularizedRssi(field, plan.width, plan.height, size.width, size.height, lut, showEstimated);
+  if (input.calculation !== 'hybrid') {
+    image = rasterizeRegularizedRssi(field, plan.width, plan.height, size.width, size.height, lut, showEstimated, input.calculation !== 'directional');
   } else {
     const raster = polygons.length
       ? rasterizeRssiHybrid(field, zonePredicate(input), plan.width, plan.height, size.width, size.height, lut, .75, showEstimated)
-      : rasterizeRssiMeshes(model.meshes, plan.width, plan.height, size.width, size.height, lut, .75);
+      : rasterizeRssiMeshes(model.meshes, plan.width, plan.height, size.width, size.height, lut, .75, measured.rasterValues(), true);
     image = { ...(raster ?? { ...size, data: new Uint8ClampedArray(size.width * size.height * 4), coveredPixels: 0 }), contours: [] };
   }
-  return { image, sample: field.sample, durationMs: performance.now() - start,
-    metadata: { bssids: [...new Set(model.meshes.map(mesh => mesh.scope.bssid))], uncoveredZones: findUncoveredZones(model, polygons, plan) } };
+  return { image, sample: (x, y) => ({ ...field.sample(x, y) }), durationMs: performance.now() - start,
+    metadata: { bssids: [...measured.bssids], uncoveredZones: findUncoveredZones(model, polygons, plan) } };
 }

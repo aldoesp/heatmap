@@ -1,12 +1,14 @@
+import { buildLocalRssiSupport, zoneVisibility } from './rssiLocalSupport.js';
+import { validRssiRow } from './measuredRssi.js';
 import type { HeatmapRow } from '../types/api.js';
 import { buildZoneMask, pointInPolygonPx, type ZoneMask } from './polygon.js';
 import { buildRssiMeshes, type RssiPolygonConstraint } from './heatmapRssi.js';
 import { sampleTriangleMesh, type InterpolationMesh, type PlanReference } from './triangulation.js';
 import type { HybridField, HybridSample } from './rssiHybridField.js';
 
-export type RssiCalculation = 'hybrid' | 'regularized';
+export type RssiCalculation = 'hybrid' | 'regularized' | 'directional';
 type Node = { x: number; y: number; value: number };
-type Zone = { id: string | null; mask: ZoneMask | null; nodes: Map<string, Node> };
+type Zone = { id: string | null; mask: ZoneMask | null };
 const empty = (): HybridSample => ({ status: 'NO_DATA', rssi: null });
 // r² log(r) = ½ r² log(r²): avoid a square root for every node/pixel.
 const kernelSquared = (r2: number) => r2 > 0 ? .5 * r2 * Math.log(r2) : 0;
@@ -115,20 +117,20 @@ export function buildRegularizedRssiField(
   polygons: readonly RssiPolygonConstraint[] = [],
   meshes?: readonly InterpolationMesh[],
   smoothing = 1,
+  calculation: 'regularized' | 'idw' = 'regularized',
 ): HybridField {
   if (!(plan.width > 0) || !(plan.height > 0)) return { model: null, sample: empty };
   const zones: Zone[] = polygons.length ? polygons.flatMap(p => {
     const mask = buildZoneMask(p.vertices, plan.width, plan.height);
-    return mask ? [{ id: p.id, mask, nodes: new Map<string, Node>() }] : [];
-  }) : [{ id: null, mask: null, nodes: new Map<string, Node>() }];
+    return mask ? [{ id: p.id, mask }] : [];
+  }) : [{ id: null, mask: null }];
   const inside = (z: Zone, x: number, y: number) => z.mask ? pointInPolygonPx(x, y, z.mask.pixels) : x >= 0 && x <= plan.width && y >= 0 && y <= plan.height;
   const groups = new Map<string, { zone: Zone; samples: Map<string, { x: number; y: number; values: number[] }>; source: { bssid: string; band: string; surveyId: string | null } }>();
   for (const row of rows) {
-    if (row.plan_id !== plan.id || !Number.isFinite(row.rssi) || row.rssi < -127 || row.rssi > 0 || !Number.isFinite(row.x) || !Number.isFinite(row.y) || row.x < 0 || row.x > 1 || row.y < 0 || row.y > 1 || !row.bssid?.trim() || !['2.4GHz', '5GHz', '6GHz'].includes(row.band)) continue;
+    if (!validRssiRow(row, plan)) continue;
     const x = row.x * plan.width, y = row.y * plan.height, position = `${x}|${y}`;
     for (const zone of zones) {
       if (!inside(zone, x, y)) continue;
-      zone.nodes.set(position, { x, y, value: row.rssi });
       const bssid = row.bssid.trim().toLowerCase(), key = scopeKey(row.survey_id ?? null, bssid, row.band, row.frequency_mhz ?? null, zone.id);
       let group = groups.get(key);
       if (!group) { group = { zone, samples: new Map(), source: { bssid, band: row.band, surveyId: row.survey_id ?? null } }; groups.set(key, group); }
@@ -136,30 +138,61 @@ export function buildRegularizedRssiField(
       if (existing) existing.values.push(row.rssi); else group.samples.set(position, { x, y, values: [row.rssi] });
     }
   }
-  const radii = new Map<Zone, number>();
-  for (const zone of zones) {
-    const points = [...zone.nodes.values()];
-    const distances = points.map((p, i) => {
-      let nearestSquared = Infinity;
-      for (let j = 0; j < points.length; j++) {
-        if (i === j) continue;
-        const dx = p.x - points[j].x, dy = p.y - points[j].y;
-        nearestSquared = Math.min(nearestSquared, dx * dx + dy * dy);
-      }
-      return Math.sqrt(nearestSquared);
-    });
-    radii.set(zone, points.length > 1 ? quantile(distances, .9) : Math.max(1, Math.min(plan.width, plan.height) * .02));
-  }
   const geometry = meshes ?? buildRssiMeshes([...rows], plan, { polygons }).meshes;
   const byScope = new Map(geometry.map(mesh => [scopeKey(mesh.scope.surveyId, mesh.scope.bssid.trim().toLowerCase(), mesh.scope.band, mesh.scope.frequency_mhz, mesh.polygonId ?? null), mesh]));
-  const fields = [...groups].map(([key, group]) => {
+  const visibility = new Map(zones.map(zone => [zone, zone.mask ? zoneVisibility(zone.mask.pixels) : undefined]));
+  const groupsWithSupport = [...groups].map(([key, group]) => {
     const nodes = [...group.samples.values()].map(p => ({ x: p.x, y: p.y, value: median(p.values) }));
+    const mesh = byScope.get(key);
+    const points = nodes.map(node => ({ xPx: node.x, yPx: node.y, value: node.value }));
+    return {
+      zone: group.zone, source: group.source, nodes, mesh,
+      support: buildLocalRssiSupport(points, visibility.get(group.zone), mesh && mesh.supportThresholdPx / 3),
+    };
+  });
+  if (calculation === 'idw') {
+    const localFields = groupsWithSupport.map(field => ({
+      ...field,
+      zoneIndex: zones.indexOf(field.zone),
+      maximum: Math.max(...field.nodes.map(node => node.value)),
+      triangles: new Map(field.mesh?.triangles.map(triangle => [triangle.id, triangle])),
+    }));
+    const zoneStates = new Uint8Array(zones.length);
+    return { model: null, sample(x, y) {
+      let best: Exclude<HybridSample, { status: 'NO_DATA' }> | null = null;
+      if (!Number.isFinite(x) || !Number.isFinite(y)) return empty();
+      for (let i = 0; i < zones.length; i++) zoneStates[i] = inside(zones[i], x, y) ? 1 : 0;
+      for (const field of localFields) {
+        if (!zoneStates[field.zoneIndex] || (best?.status === 'INTERPOLATED' && field.maximum <= best.rssi)) continue;
+        const neighbours = field.support.nearest(x, y, 4);
+        if (neighbours.length < 2) continue;
+        const triangle = field.mesh && sampleTriangleMesh(field.mesh, x, y);
+        const enclosing = triangle?.status === 'INTERPOLATED' && triangle.supported
+          ? field.triangles.get(triangle.triangleId) : undefined;
+        const containsVertex = (vertex: { xPx: number; yPx: number }) =>
+          neighbours.some(({ point }) => point.xPx === vertex.xPx && point.yPx === vertex.yPx);
+        const supported = enclosing !== undefined
+          && containsVertex(enclosing.a) && containsVertex(enclosing.b) && containsVertex(enclosing.c);
+        const radiusSquared = field.support.radiusSquared;
+        let sum = 0, weights = 0;
+        for (const { point, distance } of neighbours) {
+          const w = (1 - distance / radiusSquared) ** 2 / (distance + radiusSquared / 64);
+          sum += w * point.value;
+          weights += w;
+        }
+        const rssi = Math.min(field.maximum, sum / weights);
+        if (!best || (supported && best.status === 'EXTRAPOLATED')
+          || (supported === (best.status === 'INTERPOLATED') && rssi > best.rssi)) {
+          best = { status: supported ? 'INTERPOLATED' : 'EXTRAPOLATED', rssi, confidence: 1, source: field.source };
+        }
+      }
+      return best ?? empty();
+    } };
+  }
+  const fields = groupsWithSupport.map(group => {
     return {
       ...group,
-      nodes,
-      model: fitRegularizedRssiModel(nodes, plan.width, smoothing),
-      radius: radii.get(group.zone)!,
-      mesh: byScope.get(key),
+      model: fitRegularizedRssiModel(group.nodes, plan.width, smoothing),
       zoneIndex: zones.indexOf(group.zone),
       nodeGroupIndex: -1,
       predictionSlot: -1,
@@ -250,7 +283,7 @@ export function buildRegularizedRssiField(
         if (field.nodeGroupIndex >= 0) {
           const groupIndex = field.nodeGroupIndex;
           const group = nodeGroups[groupIndex];
-          if (bestField !== null && group.maxHi <= bestRssi) continue;
+          if (bestSupported && group.maxHi <= bestRssi) continue;
           if (groupStates[groupIndex] === 0) {
             let nearestSquared = Infinity;
             const px = group.px, py = group.py;
@@ -263,7 +296,7 @@ export function buildRegularizedRssiField(
             groupStates[groupIndex] = 1;
           }
           distanceSquared = groupDistances[groupIndex];
-          if (distanceSquared > field.radius * field.radius) continue;
+          if (distanceSquared > field.support.radiusSquared * 2.25) continue;
           if (groupStates[groupIndex] === 1) {
             const nx = x / group.scale, ny = y / group.scale;
             const base = group.predictionBase;
@@ -285,7 +318,7 @@ export function buildRegularizedRssiField(
             }
             groupStates[groupIndex] = 2;
           }
-          if (bestField !== null && field.model.hi <= bestRssi) continue;
+          if (bestSupported && field.model.hi <= bestRssi) continue;
           const raw = predictions[field.predictionSlot];
           if (!Number.isFinite(raw)) continue;
           value = Math.max(field.model.lo, Math.min(field.model.hi, raw));
@@ -296,22 +329,28 @@ export function buildRegularizedRssiField(
             const candidate = dx * dx + dy * dy;
             if (candidate < distanceSquared) distanceSquared = candidate;
           }
-          if (distanceSquared > field.radius * field.radius) continue;
-          if (bestField !== null && field.model.hi <= bestRssi) continue;
+          if (distanceSquared > field.support.radiusSquared * 2.25) continue;
+          if (bestSupported && field.model.hi <= bestRssi) continue;
           value = field.model.predict(x, y);
         }
-        if (value === null || bestField !== null && value <= bestRssi) continue;
+        if (value === null || bestSupported && value <= bestRssi) continue;
         const triangle = field.mesh ? sampleTriangleMesh(field.mesh, x, y) : null;
+        const supported = triangle?.status === 'INTERPOLATED' && triangle.supported;
+        if (!supported) {
+          if (bestSupported || value <= bestRssi) continue;
+          distanceSquared = field.support.secondDistanceSquared(x, y);
+          if (!Number.isFinite(distanceSquared)) continue;
+        }
         bestField = field;
         bestRssi = value;
         bestDistanceSquared = distanceSquared;
-        bestSupported = triangle?.status === 'INTERPOLATED' && triangle.supported;
+        bestSupported = supported;
       }
       if (bestField === null) return empty();
       return {
         status: bestSupported ? 'INTERPOLATED' : 'EXTRAPOLATED',
         rssi: bestRssi,
-        confidence: Math.exp(-Math.sqrt(bestDistanceSquared) / Math.max(bestField.radius, 1)),
+        confidence: Math.exp(-Math.sqrt(bestDistanceSquared) / Math.max(Math.sqrt(bestField.support.radiusSquared), 1)),
         source: bestField.source,
       };
     },

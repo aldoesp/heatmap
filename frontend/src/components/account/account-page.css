@@ -1,3 +1,25 @@
+:root {
+  --account-card-bg: rgba(9, 15, 23, 0.78);
+  --account-card-shadow: 0 24px 70px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  --account-promo-glow: rgba(16, 185, 129, 0.12);
+  --account-promo-line: rgba(16, 185, 129, 0.12);
+  --account-promo-line-soft: rgba(16, 185, 129, 0.025);
+  --account-promo-line-softer: rgba(16, 185, 129, 0.02);
+  --account-promo-gradient-a: rgba(255, 255, 255, 0.035);
+  --account-promo-gradient-b: rgba(255, 255, 255, 0.012);
+}
+
+:root[data-theme="light"] {
+  --account-card-bg: #ffffff;
+  --account-card-shadow: var(--shadow-glass);
+  --account-promo-glow: transparent;
+  --account-promo-line: rgba(153, 61, 48, 0.15);
+  --account-promo-line-soft: rgba(153, 61, 48, 0.05);
+  --account-promo-line-softer: rgba(153, 61, 48, 0.04);
+  --account-promo-gradient-a: var(--color-bg);
+  --account-promo-gradient-b: var(--color-bg);
+}
+
 .account-page {
   min-height: calc(100vh - 3.5rem);
   padding-top: 24px;
@@ -12,8 +34,8 @@
   min-height: 500px;
   margin: 0 auto;
   overflow: hidden;
-  background: rgba(9, 15, 23, 0.78);
-  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background: var(--account-card-bg);
+  box-shadow: var(--account-card-shadow);
   animation: account-card-in 250ms ease-out both;
 }
 
@@ -126,8 +148,8 @@
   padding: 36px;
   border-left: 1px solid var(--color-glass-border-soft);
   background:
-    radial-gradient(ellipse at 90% 8%, rgba(16, 185, 129, 0.12), transparent 55%),
-    linear-gradient(145deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.012));
+    radial-gradient(ellipse at 90% 8%, var(--account-promo-glow), transparent 55%),
+    linear-gradient(145deg, var(--account-promo-gradient-a), var(--account-promo-gradient-b));
   text-align: center;
 }
 
@@ -138,9 +160,9 @@
   position: absolute;
   width: 260px;
   height: 260px;
-  border: 1px solid rgba(16, 185, 129, 0.12);
+  border: 1px solid var(--account-promo-line);
   border-radius: 50%;
-  box-shadow: 0 0 0 18px rgba(16, 185, 129, 0.025), 0 0 0 38px rgba(16, 185, 129, 0.02);
+  box-shadow: 0 0 0 18px var(--account-promo-line-soft), 0 0 0 38px var(--account-promo-line-softer);
   content: '';
   pointer-events: none;
 }

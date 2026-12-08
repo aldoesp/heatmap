@@ -70,7 +70,7 @@ export function SurveysPage() {
           onClick={() => {
             location.hash = '#/upload';
           }}
-          className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-bg font-medium text-[15px]"
+          className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-on-accent font-medium text-[15px]"
         >
           Importer un plan
         </button>
@@ -87,7 +87,7 @@ export function SurveysPage() {
           onClick={() => {
             location.hash = '#/upload';
           }}
-          className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-bg font-medium text-[15px]"
+          className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-on-accent font-medium text-[15px]"
         >
           Importer un plan
         </button>
@@ -122,7 +122,7 @@ export function SurveysPage() {
               onClick={() => {
                 location.hash = '#/heatmap';
               }}
-              className="inline-flex items-center h-11 px-4 rounded-item border border-accent bg-accent text-bg font-medium text-sm hover:border-[#0ea472] hover:bg-[#0ea472] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+              className="inline-flex items-center h-11 px-4 rounded-item border border-accent bg-accent text-on-accent font-medium text-sm hover:border-accent hover:bg-accent/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
             >
               Voir la heatmap
             </button>
@@ -148,7 +148,7 @@ export function SurveysPage() {
           <button
             type="button"
             onClick={handleSurveys}
-className="inline-flex items-center h-12 px-5 rounded-[14px] border border-accent bg-accent text-bg font-medium text-[15px]"
+className="inline-flex items-center h-12 px-5 rounded-[14px] border border-accent bg-accent text-on-accent font-medium text-[15px]"
           >
             Aller au scan
           </button>
@@ -175,7 +175,7 @@ className="inline-flex items-center h-12 px-5 rounded-[14px] border border-accen
                   className="w-full flex items-center justify-between gap-3 text-left"
                 >
                   <span className="flex items-center gap-3">
-                    <span className="shrink-0 w-7 h-7 rounded-full bg-accent text-bg font-mono text-[12px] font-semibold flex items-center justify-center">
+                    <span className="shrink-0 w-7 h-7 rounded-full bg-accent text-on-accent font-mono text-[12px] font-semibold flex items-center justify-center">
                       {String(i + 1).padStart(2, '0')}
                     </span>
                       <span>

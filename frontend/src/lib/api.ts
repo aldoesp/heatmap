@@ -1,3 +1,4 @@
+import { preferenceKey, workspaceFetch } from './accountScope.js';
 import {
   ApiError,
   type GatewayHeatmapRow,
@@ -60,7 +61,7 @@ async function apiRequest(
 ): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, init);
+    res = await workspaceFetch(`${API_BASE}${path}`, init);
   } catch {
     if (invalidation) invalidateApiReads(invalidation);
     throw new ApiError(
@@ -857,4 +858,28 @@ export async function removeApPosition(planId: string, bssid: string): Promise<v
     { method: 'DELETE' },
     [planReadGroup('ap-positions', planId)],
   );
+}
+
+
+export async function downloadFullBackup(): Promise<Blob> {
+  const preferences: Record<string, string> = {};
+  for (const key of ['heatmap:activePlanId', 'heatmap:theme', 'heatmap:radiusPx', 'upload:plan']) {
+    const value = localStorage.getItem(preferenceKey(key));
+    if (value !== null) preferences[key] = value;
+  }
+  const response = await apiRequest('/api/v1/backup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/vnd.heatmapper.preferences' },
+    body: JSON.stringify(preferences),
+  });
+  return response.blob();
+}
+
+
+export function restoreFullBackup(file: File) {
+  return apiFetch<{ preferences: Record<string, string> }>('/api/v1/backup/restore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/gzip', 'X-Heatmap-Restore': 'confirm' },
+    body: file,
+  }, 'all');
 }

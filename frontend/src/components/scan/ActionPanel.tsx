@@ -101,8 +101,8 @@ export function ActionPanel({
           className={[
             'inline-flex h-11 min-w-0 flex-1 items-center justify-center gap-1 rounded-item px-2 text-xs font-medium transition-colors duration-ui ease-ui disabled:pointer-events-none disabled:opacity-40 sm:gap-2 sm:px-3 sm:text-sm',
             scanConfirmed
-              ? 'bg-live text-bg'
-              : 'bg-accent text-bg hover:bg-[#0ea472]',
+              ? 'bg-live text-on-accent'
+              : 'bg-accent text-on-accent hover:bg-accent/90',
           ].join(' ')}
         >
           {measuring ? (

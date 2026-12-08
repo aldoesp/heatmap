@@ -3,6 +3,7 @@ import { rename, unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { AppError } from '../utils/AppError.js';
 import {
+  PLANS_DIRECTORY,
   getPlanExtension,
   validateUploadedPlan,
   deleteStoredPlanFile,
@@ -60,7 +61,7 @@ export const createPlan = async (req, res, next) => {
     const extension = getPlanExtension(file.mimetype);
     const id = randomUUID();
     const fileName = `${id}.${extension}`;
-    const filePath = new URL(`../../uploads/plans/${fileName}`, import.meta.url);
+    const filePath = path.join(PLANS_DIRECTORY, fileName);
     await rename(file.path, filePath);
     storedFileName = fileName;
 

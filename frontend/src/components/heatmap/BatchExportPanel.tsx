@@ -15,8 +15,8 @@ interface Props {
   activeBssid?: string | null;
 }
 
-const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-glass-border-soft bg-glass-bg-soft px-4 text-sm font-medium text-text hover:bg-white/10 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
-const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-bg hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+const secondary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-glass-border-soft bg-glass-bg-soft px-4 text-sm font-medium text-text hover:bg-hover disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
+const primary = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-5 text-sm font-semibold text-on-accent hover:opacity-90 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent';
 
 export function BatchExportPanel({ networks, onExport, busy, progress, error, disabled, onCancel, activeBssid }: Props) {
   const id = useId();
@@ -149,7 +149,7 @@ export function BatchExportPanel({ networks, onExport, busy, progress, error, di
                         <button type="button" disabled={busy || customSelection.length === bssids.length} onClick={() => setSelected(bssids)}
                           className="min-h-11 rounded-lg px-3 text-xs text-accent hover:bg-accent-soft disabled:opacity-40">Tous</button>
                         <button type="button" disabled={busy || !customSelection.length} onClick={() => setSelected([])}
-                          className="min-h-11 rounded-lg px-3 text-xs text-text-dim hover:bg-white/5 disabled:opacity-40">Aucun</button>
+                          className="min-h-11 rounded-lg px-3 text-xs text-text-dim hover:bg-hover disabled:opacity-40">Aucun</button>
                       </div>
                     </div>
                     <label className="relative mb-3 block">
@@ -161,7 +161,7 @@ export function BatchExportPanel({ networks, onExport, busy, progress, error, di
                     <div className="max-h-56 space-y-1.5 overflow-y-auto">
                       {!filtered.length && <p className="py-4 text-center text-sm text-text-dim">Aucun résultat.</p>}
                       {filtered.map((network) => (
-                        <label key={network.bssid} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-glass-border-soft px-3 py-2.5 hover:bg-white/5">
+                        <label key={network.bssid} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-xl border border-glass-border-soft px-3 py-2.5 hover:bg-hover">
                           <input type="checkbox" checked={customSelection.includes(network.bssid)} disabled={busy}
                             onChange={() => toggle(network.bssid)} className="mt-1 h-5 w-5 shrink-0 accent-accent" />
                           <span className="min-w-0">
@@ -181,7 +181,7 @@ export function BatchExportPanel({ networks, onExport, busy, progress, error, di
                       { value: 'visible', label: 'Zone visible', detail: 'Partie affichée dans la carte' },
                     ] as const).map((option) => (
                       <label key={option.value} className={['flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-3',
-                        region === option.value ? 'border-accent-border bg-accent-soft' : 'border-glass-border-soft hover:bg-white/5'].join(' ')}>
+                        region === option.value ? 'border-accent-border bg-accent-soft' : 'border-glass-border-soft hover:bg-hover'].join(' ')}>
                         <input type="radio" name={id + '-region'} value={option.value} checked={region === option.value}
                           onChange={() => setRegion(option.value)} className="mt-1 h-4 w-4 accent-accent" />
                         <span><span className="block font-medium">{option.label}</span>

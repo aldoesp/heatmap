@@ -34,7 +34,7 @@ describe('calcul RSSI régularisé', () => {
   });
 
   it('agrège les répétitions par médiane et écarte les lignes invalides', () => {
-    const field = buildRegularizedRssiField([row(.2, .2, -50), row(.2, .2, -60), row(.2, .2, -90), row(.2, .2, 5), row(.2, .2, -20, { plan_id: 'other' })], plan);
+    const field = buildRegularizedRssiField([row(.2, .2, -50), row(.2, .2, -60), row(.2, .2, -90), row(.2, .2, 5), row(.2, .2, -20, { plan_id: 'other' }), row(.3, .2, -60)], plan);
     assert.equal(field.sample(20, 20).rssi, -60);
     assert.equal(field.sample(80, 80).status, 'NO_DATA');
     assert.equal(field.sample(NaN, 0).status, 'NO_DATA');

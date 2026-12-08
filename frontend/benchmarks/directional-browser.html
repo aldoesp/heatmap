@@ -1,0 +1,78 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><title>Validation RSSI</title>
+<pre id="result">Calcul en cours…</pre>
+<script type="module">
+import { input } from './phase2-fixture.ts';
+import { createHeatmapDisplayCache } from '../src/lib/heatmapRasterCache.ts';
+import { createHeatmapWorkerPort } from '../src/lib/heatmapWorkerClient.ts';
+import { createPlanPngBlob } from '../src/lib/exportPng.ts';
+import { PngZip } from '../src/lib/exportZip.ts';
+
+const methods = ['hybrid', 'regularized', 'directional'];
+const modes = [...new Set(input.measurements.map(row => row.bssid))].slice(0,2);
+const plan = {...input.plan, width:480, height:320};
+const measurements = input.measurements.filter(row=>modes.includes(row.bssid));
+const background = document.createElement('canvas');
+background.width=plan.width; background.height=plan.height;
+const planImageUrl=background.toDataURL();
+const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
+const results=[];
+async function run(calculation, repeat) {
+  const cache=createHeatmapDisplayCache(createHeatmapWorkerPort);
+  const settings={...input,plan,measurements,calculation};
+  const start=performance.now(), lease=cache.acquire(settings);
+  try {
+    const display=await lease.result;
+    const coldMs=performance.now()-start;
+    const hitStart=performance.now();
+    const hot=cache.acquire(settings);
+    const same=await hot.result;
+    hot.dispose();
+    const hotMs=performance.now()-hitStart;
+    if(cache.stats().hits!==1 || await digest(same.image.data)!==await digest(display.image.data)) throw Error('Cache incohérent');
+    const probeMs=[];
+    for(let i=0;i<40;i++){
+      const t=performance.now();
+      await lease.sample(plan.width*((7*i)%39)/39,plan.height*((11*i)%37)/37);
+      probeMs.push(performance.now()-t);
+    }
+    const imageOptions={planImageUrl,width:plan.width,height:plan.height,rssiLut:settings.lut,
+      metadata:{planName:'Validation',ssid:'',bssid:'',band:'',calculation,exportedAt:new Date('2026-01-01T00:00:00Z')}};
+    const pngStart=performance.now();
+    const exported=await lease.renderForExport({...settings,maxRasterDimension:2048});
+    const png=await createPlanPngBlob({...imageOptions,heatmapImage:exported.image});
+    const pngMs=performance.now()-pngStart;
+    const rasterHash=await digest(display.image.data);
+    if(rasterHash!==await digest(exported.image.data)) throw Error('Raster export divergent');
+    // Re-lire le PNG avec le même arrondi alpha prémultiplié que le canvas de composition.
+    const bitmap=await createImageBitmap(png);
+    const c=document.createElement('canvas'); c.width=plan.width;c.height=plan.height;
+    const ctx=c.getContext('2d',{willReadFrequently:true});
+    ctx.drawImage(bitmap,0,0); bitmap.close();
+    const decoded=await digest(ctx.getImageData(0,0,c.width,c.height).data);
+    ctx.putImageData(new ImageData(display.image.data,c.width,c.height),0,0);
+    if(display.image.contours.length) {
+      ctx.strokeStyle='rgba(255,255,255,0.7)'; ctx.lineWidth=.6; ctx.beginPath();
+      for(const line of display.image.contours){ ctx.moveTo(...line.a); ctx.lineTo(...line.b); }
+      ctx.stroke();
+    }
+    if(decoded!==await digest(ctx.getImageData(0,0,c.width,c.height).data)) throw Error('PNG divergent');
+    const zipStart=performance.now(), zip=new PngZip(), images=[];
+    for(const bssid of modes){
+      const image=(await lease.renderForExport({...settings,measurements:measurements.filter(r=>r.bssid===bssid),maxRasterDimension:2048})).image;
+      const file=bssid.replaceAll(':','-')+'.png';
+      await zip.add(file,await createPlanPngBlob({...imageOptions,metadata:{...imageOptions.metadata,bssid},heatmapImage:image}));
+      images.push({file,bssid,calculation});
+    }
+    zip.addManifest({format:'heatmap-zip',version:1,exportedAt:imageOptions.metadata.exportedAt.toISOString(),plan,images});
+    const archive=zip.finish(),zipMs=performance.now()-zipStart;
+    results.push({calculation,repeat,coldMs,hotMs,probeMs,pngMs,zipMs,rasterHash,
+      pngHash:await digest(await png.arrayBuffer()),zipHash:await digest(await archive.arrayBuffer()),
+      cacheBytes:cache.stats().bytes,pngBytes:png.size,zipBytes:archive.size});
+  } finally { lease.dispose(); }
+}
+try {
+  for(let repeat=0;repeat<6;repeat++) for(let i=0;i<3;i++) await run(methods[(i+repeat)%3],repeat);
+  result.textContent=JSON.stringify({userAgent:navigator.userAgent,results});
+} catch(error) {result.textContent=JSON.stringify({error:String(error),stack:error.stack,results});}
+result.dataset.done='1';
+</script></html>

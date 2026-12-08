@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 export async function backendProcess(root, { baseline }) {
   let process, origin;
-  const application = pathToFileURL(join(root, '../backend/src/app.js')).href;
+  const application = pathToFileURL(join(root, '../backend/src/workspaceApp.js')).href;
   const cache = pathToFileURL(join(root, '../backend/src/cache/memoryCache.js')).href;
   const script = `
     import app from ${JSON.stringify(application)};

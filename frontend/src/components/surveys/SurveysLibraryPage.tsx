@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Download, FileUp, Search, Upload } from 'lucide-react';
 import { useSurveysLibrary, type SurveySummary } from '../../hooks/useSurveysLibrary';
 import {
+  downloadFullBackup,
   exportPlansZip,
   importSurveys,
   previewSurveyImport,
@@ -69,6 +70,7 @@ export function SurveysLibraryPage() {
   const [importError, setImportError] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [backingUp, setBackingUp] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [zipImporting, setZipImporting] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
@@ -138,6 +140,22 @@ export function SurveysLibraryPage() {
         filtered.length > 0 && filtered.every((survey) => prev.has(survey.id));
       return allSelected ? new Set() : new Set(filtered.map((survey) => survey.id));
     });
+  };
+
+  const onBackup = async () => {
+    if (backingUp) return;
+    setBackingUp(true);
+    setImportError(null);
+    try {
+      const blob = await downloadFullBackup();
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      downloadBlob(blob, `heatmapper-sauvegarde-${stamp}.tar.gz`);
+      showToast('Téléchargement de la sauvegarde lancé.');
+    } catch (err) {
+      setImportError(errorMessage(err, 'Impossible de créer la sauvegarde complète.'));
+    } finally {
+      setBackingUp(false);
+    }
   };
 
   const onExportSelected = async () => {
@@ -280,6 +298,15 @@ export function SurveysLibraryPage() {
         <div className="flex flex-wrap items-center gap-2 sm:justify-end">
           <button
             type="button"
+            onClick={() => void onBackup()}
+            disabled={backingUp}
+            className="btn-secondary h-10"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            {backingUp ? 'Sauvegarde en cours…' : 'Sauvegarde complète'}
+          </button>
+          <button
+            type="button"
             onClick={toggleSelectionMode}
             className="btn-secondary h-10"
           >
@@ -384,14 +411,14 @@ export function SurveysLibraryPage() {
             <span className="truncate">{sort === 'recent' ? 'Récents' : sort === 'name' ? 'Nom' : 'RSSI moyen'}</span>
             <ChevronDown className={`h-4 w-4 shrink-0 text-text-dim transition-transform ${sortOpen ? 'rotate-180' : ''}`} aria-hidden />
           </button>
-          {sortOpen && <div role="listbox" aria-label="Trier les relevés" className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-glass-border bg-[#111923] p-1 shadow-glass">
+          {sortOpen && <div role="listbox" aria-label="Trier les relevés" className="absolute inset-x-0 top-full z-30 mt-2 overflow-hidden rounded-xl border border-glass-border bg-popover p-1 shadow-glass">
             {([
               { value: 'recent', label: 'Récents', description: 'Les derniers relevés en premier' },
               { value: 'name', label: 'Nom', description: 'Ordre alphabétique' },
               { value: 'rssi', label: 'RSSI moyen', description: 'Signal moyen le plus fort en premier' },
             ] as const).map((option) => <button key={option.value} type="button" role="option" aria-selected={sort === option.value}
               onClick={() => { setSort(option.value); setSortOpen(false); }}
-              className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left ${sort === option.value ? 'bg-accent-soft text-accent' : 'text-text hover:bg-white/5'}`}>
+              className={`flex min-h-12 w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left ${sort === option.value ? 'bg-accent-soft text-accent' : 'text-text hover:bg-hover'}`}>
               <span><span className="block text-sm font-medium">{option.label}</span><span className="block text-[11px] text-text-dim">{option.description}</span></span>
               {sort === option.value && <Check className="h-4 w-4 shrink-0" aria-hidden />}
             </button>)}
@@ -661,7 +688,7 @@ function ResolveImportDialog({
             type="button"
             onClick={onConfirm}
             disabled={busy || !ready}
-            className="flex-1 h-11 rounded-[12px] bg-accent text-bg text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
+            className="flex-1 h-11 rounded-[12px] bg-accent text-on-accent text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:opacity-50"
           >
             {busy ? 'Import…' : 'Importer'}
           </button>
@@ -725,7 +752,7 @@ function ImportSummaryDialog({
         <button
           type="button"
           onClick={onClose}
-          className="w-full h-11 mt-4 rounded-[12px] bg-accent text-bg text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="w-full h-11 mt-4 rounded-[12px] bg-accent text-on-accent text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
         >
           Fermer
         </button>
@@ -780,7 +807,7 @@ function RenameDialog({
           <button
             type="button"
             onClick={() => onConfirm(value.trim() || survey.name)}
-            className="flex-1 h-11 rounded-[12px] bg-accent text-bg text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            className="flex-1 h-11 rounded-[12px] bg-accent text-on-accent text-[14px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             Enregistrer
           </button>

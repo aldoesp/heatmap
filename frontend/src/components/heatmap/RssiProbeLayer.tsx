@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { CircleMarker, Tooltip, useMapEvents } from 'react-leaflet';
-import type { LatLng } from 'leaflet';
+import type { LatLng, Tooltip as LeafletTooltip } from 'leaflet';
 import type { RssiCalculation } from '../../lib/regularizedRssi';
 import { lutColourForRssi } from '../../lib/heatmapColours';
 import type { HybridSample } from '../../lib/rssiHybridField';
@@ -25,6 +25,7 @@ export function RssiProbeLayer({
   sampleAt, lut, enabled, showEstimated, calculation,
 }: RssiProbeLayerProps) {
   const [probe, setProbe] = useState<Probe | null>(null);
+  const markerTooltip = useRef<LeafletTooltip | null>(null);
   const raf = useRef<number | null>(null);
   const pending = useRef<LatLng | null>(null);
   const requestToken = useRef(0);
@@ -56,13 +57,22 @@ export function RssiProbeLayer({
     setProbe(null);
   };
   useMapEvents({
+    tooltipopen({ tooltip }) {
+      if (tooltip.options.className === 'measurement-tooltip') {
+        markerTooltip.current = tooltip;
+        clear();
+      }
+    },
+    tooltipclose({ tooltip }) {
+      if (markerTooltip.current === tooltip) markerTooltip.current = null;
+    },
     mousemove(event) {
-      if (!enabled) return;
+      if (!enabled || markerTooltip.current) return;
       pending.current = event.latlng;
       if (raf.current === null) raf.current = requestAnimationFrame(flush);
     },
     click(event) {
-      if (!enabled) return;
+      if (!enabled || markerTooltip.current) return;
       cancelRaf();
       pending.current = event.latlng;
       flush();
@@ -86,9 +96,9 @@ export function RssiProbeLayer({
               style={{ backgroundColor: `rgb(${colour[0]}, ${colour[1]}, ${colour[2]})` }} aria-hidden />
             {Math.round(sample.rssi)} dBm
           </strong>
-          <span>{sample.status === 'INTERPOLATED'
+          <span>{sample.status === 'MEASURED' ? 'Mesure' : sample.status === 'INTERPOLATED'
             ? calculation === 'regularized' ? 'Estimation régularisée · zone maillée' : 'Interpolé entre les mesures'
-            : calculation === 'regularized' ? 'Extrapolation · appui spatial limité' : `Estimé · indice de confiance ${Math.round(sample.confidence * 100)} %`}</span>
+            : 'Extrapolation · appui spatial limité'}</span>
           <span className="text-[10px] opacity-70">{sample.source?.bssid ?? '—'}</span>
         </div>
       </Tooltip>

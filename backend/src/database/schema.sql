@@ -153,3 +153,42 @@ CREATE TABLE IF NOT EXISTS ap_positions (
   PRIMARY KEY (plan_id, bssid)
 );
 CREATE INDEX IF NOT EXISTS idx_ap_positions_plan ON ap_positions(plan_id);
+
+CREATE TABLE IF NOT EXISTS prepared_rasters (
+  plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+  variant TEXT NOT NULL,
+  digest TEXT NOT NULL,
+  payload BLOB NOT NULL,
+  PRIMARY KEY (plan_id, variant)
+);
+CREATE INDEX IF NOT EXISTS idx_prepared_raster_digest ON prepared_rasters(digest);
+
+
+CREATE TABLE IF NOT EXISTS ping_stats (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  host TEXT NOT NULL,
+  measured_at TEXT NOT NULL,
+  loss_pct REAL NOT NULL,
+  rtt_min REAL,
+  rtt_avg REAL,
+  rtt_max REAL,
+  jitter REAL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_ping_stats_host_ts ON ping_stats(host, measured_at DESC);
+
+CREATE TABLE IF NOT EXISTS simulation_scenarios (
+  id TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+  source_access_point_id TEXT REFERENCES access_points(id) ON DELETE SET NULL,
+  name TEXT NOT NULL,
+  initial_x REAL NOT NULL CHECK(initial_x BETWEEN 0 AND 1),
+  initial_y REAL NOT NULL CHECK(initial_y BETWEEN 0 AND 1),
+  initial_radio TEXT NOT NULL,
+  current_x REAL NOT NULL CHECK(current_x BETWEEN 0 AND 1),
+  current_y REAL NOT NULL CHECK(current_y BETWEEN 0 AND 1),
+  radio TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_sim_scenario_plan ON simulation_scenarios(plan_id);

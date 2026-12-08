@@ -132,7 +132,7 @@ export function ScanMap({
       type="button"
       aria-pressed={showMeasurements}
       onClick={() => setShowMeasurements((visible) => !visible)}
-      className="glass-fallback fixed right-3 z-[450] min-h-11 rounded-xl border border-glass-border-soft bg-[#111923]/95 px-3 text-xs font-medium text-text shadow-glass transition-colors hover:border-accent-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+      className="glass-fallback fixed right-3 z-[450] min-h-11 rounded-xl border border-glass-border-soft bg-popover/95 px-3 text-xs font-medium text-text shadow-glass transition-colors hover:border-accent-border focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
       style={{ top: 'calc(var(--nav-top-offset) + 105px)' }}
       title={showMeasurements ? 'Masquer les points déjà mesurés' : 'Afficher les points déjà mesurés'}
     >

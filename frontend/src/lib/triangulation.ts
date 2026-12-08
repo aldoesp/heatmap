@@ -1,3 +1,4 @@
+import type { PlanPixelPoint } from './polygon.js';
 import Delaunator from 'delaunator';
 import type { PlanData } from '../types/plan.js';
 
@@ -766,7 +767,8 @@ type ReadyTriangle = Extract<PreparedBarycentricTriangle, { status: 'READY' }>;
 export function barycentricWeightsUnclamped(
   xPx: number,
   yPx: number,
-  prepared: ReadyTriangle
+  prepared: ReadyTriangle,
+  out: [number, number, number] = [0, 0, 0]
 ): [number, number, number] | null {
   const { a, b, c, denominator } = prepared;
   const lambdaA =
@@ -787,7 +789,10 @@ export function barycentricWeightsUnclamped(
     return null;
   }
 
-  return [lambdaA, lambdaB, lambdaC];
+  out[0] = lambdaA;
+  out[1] = lambdaB;
+  out[2] = lambdaC;
+  return out;
 }
 
 function distanceToSegmentPx(
@@ -817,12 +822,9 @@ function isInsideTrianglePx(
   b: GeometryPoint,
   c: GeometryPoint
 ): boolean {
-  const sign = (p: GeometryPoint, q: GeometryPoint, r: GeometryPoint): number =>
-    (p.xPx - r.xPx) * (q.yPx - r.yPx) - (q.xPx - r.xPx) * (p.yPx - r.yPx);
-  const point = { sourceId: '', xPx, yPx, rssi: 0 };
-  const d1 = sign(point, a, b);
-  const d2 = sign(point, b, c);
-  const d3 = sign(point, c, a);
+  const d1 = (xPx - b.xPx) * (a.yPx - b.yPx) - (a.xPx - b.xPx) * (yPx - b.yPx);
+  const d2 = (xPx - c.xPx) * (b.yPx - c.yPx) - (b.xPx - c.xPx) * (yPx - c.yPx);
+  const d3 = (xPx - a.xPx) * (c.yPx - a.yPx) - (c.xPx - a.xPx) * (yPx - a.yPx);
   const hasNegative = d1 < 0 || d2 < 0 || d3 < 0;
   const hasPositive = d1 > 0 || d2 > 0 || d3 > 0;
   return !(hasNegative && hasPositive);
@@ -1073,7 +1075,7 @@ export function sampleTriangleMesh(
   return { status: 'OUTSIDE', rssi: null };
 }
 
-export function medianNearestNeighborDistancePx(points: GeometryPoint[]): number {
+export function medianNearestNeighborDistancePx(points: readonly PlanPixelPoint[]): number {
   if (points.length < 2) return 0;
   const nearest: number[] = [];
   for (let i = 0; i < points.length; i += 1) {

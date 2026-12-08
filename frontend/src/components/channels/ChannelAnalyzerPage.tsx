@@ -645,7 +645,7 @@ function NetworkList({
                     {network.bssid} · {formatWidth(network)}
                   </span>
                 </span>
-                <span className="hidden h-1.5 overflow-hidden rounded-full bg-white/10 sm:block">
+                <span className="hidden h-1.5 overflow-hidden rounded-full bg-track sm:block">
                   <span
                     className="block h-full rounded-full"
                     style={{
@@ -803,7 +803,7 @@ function AdviceCard({
             className="grid grid-cols-[64px_minmax(0,1fr)_64px] items-center gap-2.5 text-[12px]"
           >
             <span className="font-mono text-text-dim">Canal {row.channel}</span>
-            <span className="h-1.5 overflow-hidden rounded-full bg-white/10">
+            <span className="h-1.5 overflow-hidden rounded-full bg-track">
               <span
                 className="block h-full rounded-full"
                 style={{
@@ -882,7 +882,7 @@ function NetworkDetails({
       >
         {network.rssi} dBm
       </p>
-      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-track">
         <div
           className="h-full rounded-full"
           style={{ width: `${network.quality}%`, backgroundColor: colour }}

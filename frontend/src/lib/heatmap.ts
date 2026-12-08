@@ -1,3 +1,4 @@
+import { preferenceKey } from './accountScope.js';
 /** Calcul de la grille et mapping couleur. Aucune dépendance à React. */
 import type {
   AntennaPattern,
@@ -105,7 +106,7 @@ const RADIUS_KEY = 'heatmap:radiusPx';
 /** Rayon choisi par l'utilisateur, en pixels (10–120), ou null pour l'auto. */
 export function getHeatmapRadius(): number | null {
   try {
-    const raw = localStorage.getItem(RADIUS_KEY);
+    const raw = localStorage.getItem(preferenceKey(RADIUS_KEY));
     if (raw === null) return null;
     const radius = Number(raw);
     if (Number.isInteger(radius) && radius >= 10 && radius <= 120) return radius;
@@ -118,7 +119,7 @@ export function getHeatmapRadius(): number | null {
 export function setHeatmapRadius(radius: number): void {
   if (!Number.isInteger(radius) || radius < 10 || radius > 120) return;
   try {
-    localStorage.setItem(RADIUS_KEY, String(radius));
+    localStorage.setItem(preferenceKey(RADIUS_KEY), String(radius));
   } catch {
     /* silencieux */
   }

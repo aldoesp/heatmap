@@ -6,10 +6,12 @@ import {
   Radio,
   Settings,
   Wifi,
-  UserRound,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useHashRoute, type Route } from '../../hooks/useHashRoutes';
+import { useTheme } from '../../lib/theme';
 
 type NavItem = {
   route: Route;
@@ -24,17 +26,17 @@ const NAV_ITEMS: NavItem[] = [
   { route: 'surveys', label: 'Relevés', Icon: ClipboardList },
   { route: 'heatmap', label: 'Couverture', Icon: Flame },
   { route: 'settings', label: 'Paramètres', Icon: Settings },
-  { route: 'account', label: 'Compte', Icon: UserRound },
 ];
 
 export function Navbar() {
   const current = useHashRoute();
+  const { theme, toggle } = useTheme();
 
   return (
     <nav
       aria-label="Navigation principale"
       className={[
-        'glass-fallback fixed inset-x-0 bottom-0 z-50 border-t border-glass-border bg-glass-bg pb-[env(safe-area-inset-bottom)] backdrop-blur-ui backdrop-saturate-150 shadow-glass',
+        'main-nav glass-fallback fixed inset-x-0 bottom-0 z-50 border-t border-glass-border bg-glass-bg pb-[env(safe-area-inset-bottom)] backdrop-blur-ui backdrop-saturate-150 shadow-glass',
         'md:sticky md:top-0 md:bottom-auto md:border-b md:border-t-0',
       ].join(' ')}
     >
@@ -85,6 +87,20 @@ export function Navbar() {
             );
           })}
         </ul>
+
+        <button
+          type="button"
+          onClick={toggle}
+          aria-label={theme === 'dark' ? 'Activer le mode clair' : 'Activer le mode sombre'}
+          title={theme === 'dark' ? 'Mode clair' : 'Mode sombre'}
+          className="icon-btn hidden h-9 w-9 shrink-0 md:inline-flex"
+        >
+          {theme === 'dark' ? (
+            <Sun className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+          ) : (
+            <Moon className="h-4 w-4" strokeWidth={1.75} aria-hidden />
+          )}
+        </button>
       </div>
     </nav>
   );

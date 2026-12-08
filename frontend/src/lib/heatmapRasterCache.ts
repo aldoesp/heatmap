@@ -18,12 +18,13 @@ export function heatmapRasterKey(input: HeatmapRenderInput): string {
     ]
     : [
       input.calculation,
+      input.calculation === 'directional' ? input.directionalMaxDistancePx ?? null : null,
       input.measurements.map(row => [
         row.plan_id, row.survey_id, row.scan_point_id, row.x, row.y,
         row.bssid, row.band, row.frequency_mhz, row.rssi,
       ]),
       Array.from(input.lut),
-      input.calculation === 'regularized' || zonedHybrid ? input.showEstimated : null,
+      input.calculation !== 'hybrid' || zonedHybrid ? input.showEstimated : null,
       zonedHybrid ? input.apPositions.map(({ bssid, x, y }) => [bssid, x, y]) : null,
       zonedHybrid ? input.accessPoints.map(({ x, y, bssids }) => [x, y, bssids]) : null,
     ];
@@ -61,7 +62,7 @@ interface DisplayJob {
 /** Cache sur le thread principal, où arrive le buffer transféré par le worker. */
 export function createHeatmapDisplayCache(
   createPort: () => HeatmapWorkerPort,
-  options: { maxEntries?: number; maxBytes?: number } = {},
+  options: { maxEntries?: number; maxBytes?: number; readPrepared?: (key: string, input: HeatmapRenderInput, signal: AbortSignal) => Promise<HeatmapRenderResult | null> } = {},
 ) {
   const maxEntries = limit(options.maxEntries, DEFAULT_MAX_ENTRIES);
   const maxBytes = limit(options.maxBytes, DEFAULT_MAX_BYTES);
@@ -93,6 +94,7 @@ export function createHeatmapDisplayCache(
       resolve = done;
       reject = fail;
     });
+    const controller = new AbortController();
     const job: DisplayJob = {
       pending: promise, clients: 0, errors: new Set(),
       cancel() {
@@ -101,6 +103,7 @@ export function createHeatmapDisplayCache(
           job.pending = null;
           reject(interrupted());
         }
+        controller.abort();
         job.session?.dispose();
       },
     };
@@ -114,24 +117,32 @@ export function createHeatmapDisplayCache(
         for (const notify of job.errors) notify(message);
       }
     };
-    try {
-      // postMessage capture l'entrée dans le même tour que le calcul de sa clé.
-      job.session = createHeatmapSession(createPort(), input, result => {
-        if (jobs.get(key) !== job) return;
-        try {
-          store(key, result);
-        } catch (error) {
-          fail(error instanceof Error ? error.message : 'Raster de couverture invalide.');
-          job.session?.dispose();
-          return;
-        }
+    const ready = (result: HeatmapRenderResult) => {
+      if (jobs.get(key) !== job) return;
+      try {
+        store(key, result);
         jobs.delete(key);
         job.pending = null;
         resolve(result);
-      }, fail);
-    } catch (error) {
-      fail(error instanceof Error ? error.message : 'Le calcul en arrière-plan est indisponible.');
-    }
+      } catch (error) {
+        fail(error instanceof Error ? error.message : 'Raster de couverture invalide.');
+        job.session?.dispose();
+      }
+    };
+    const render = () => {
+      if (jobs.get(key) !== job) return;
+      try {
+        job.session = createHeatmapSession(createPort(), input, ready, fail);
+      } catch (error) {
+        fail(error instanceof Error ? error.message : 'Le calcul en arrière-plan est indisponible.');
+      }
+    };
+    if (options.readPrepared) {
+      void options.readPrepared(key, input, controller.signal).then(result => {
+        if (result) ready(result);
+        else render();
+      }, render);
+    } else render();
     return { job, promise };
   }
 
@@ -190,7 +201,8 @@ export function createHeatmapDisplayCache(
         });
       }
       function session() {
-        if (job) return job.session;
+        if (job?.session) return job.session;
+        if (job?.pending) return undefined;
         lazy ??= createHeatmapSession(createPort(), input, () => {}, onError, true);
         return lazy;
       }

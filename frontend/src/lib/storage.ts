@@ -1,3 +1,4 @@
+import { preferenceKey } from './accountScope.js';
 const ACTIVE_PLAN_KEY = 'heatmap:activePlanId';
 const activePlanListeners = new Set<() => void>();
 
@@ -13,7 +14,7 @@ export function subscribeActivePlan(listener: () => void): () => void {
 
 export function getActivePlanId(): string | null {
   try {
-    return localStorage.getItem(ACTIVE_PLAN_KEY);
+    return localStorage.getItem(preferenceKey(ACTIVE_PLAN_KEY));
   } catch {
     return null;
   }
@@ -22,8 +23,8 @@ export function getActivePlanId(): string | null {
 export function setActivePlanId(id: string | null): void {
   try {
     const previous = getActivePlanId();
-    if (id) localStorage.setItem(ACTIVE_PLAN_KEY, id);
-    else localStorage.removeItem(ACTIVE_PLAN_KEY);
+    if (id) localStorage.setItem(preferenceKey(ACTIVE_PLAN_KEY), id);
+    else localStorage.removeItem(preferenceKey(ACTIVE_PLAN_KEY));
     if (getActivePlanId() !== previous) {
       for (const listener of activePlanListeners) listener();
     }
@@ -43,7 +44,7 @@ export function clearActivePlan(): void {
 
 export function readLegacyPlanId(): string | null {
   try {
-    const raw = localStorage.getItem('upload:plan');
+    const raw = localStorage.getItem(preferenceKey('upload:plan'));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { plan?: { id?: unknown } };
     return typeof parsed?.plan?.id === 'string' ? parsed.plan.id : null;

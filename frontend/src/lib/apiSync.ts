@@ -1,3 +1,4 @@
+import { workspaceFetch } from './accountScope.js';
 import { API_BASE, invalidateApiReads, setApiReadSyncState, type ApiReadSyncState } from './apiRead.js';
 
 const DEFAULT_INTERVAL_MS = 5_000;
@@ -192,7 +193,7 @@ let sync: ReturnType<typeof createApiSync> | undefined;
 export function startApiSync() {
   const interval = Number(import.meta.env?.VITE_API_SYNC_INTERVAL_MS);
   sync ??= createApiSync({
-    fetch: (...args) => fetch(...args),
+    fetch: workspaceFetch,
     document,
     network: window,
     isOnline: () => navigator.onLine,

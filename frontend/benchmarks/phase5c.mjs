@@ -431,7 +431,7 @@ try {
   // Toutes les répétitions et tous les contextes partagent l’IP loopback.
   process.env.RATE_LIMIT_API = extended ? '300' : '10000';
   process.env.RATE_LIMIT_SCAN = extended ? '30' : '2000';
-  const { default: app } = await import('../../backend/src/app.js');
+  const { default: app } = await import('../../backend/src/workspaceApp.js');
   const dbModule = await import('../../backend/src/database/db.js');
   closeDb = dbModule.closeDb;
   const db = dbModule.getDb();

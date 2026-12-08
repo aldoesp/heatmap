@@ -14,7 +14,7 @@ export function PlaceholderPage({ title }: PlaceholderPageProps) {
         onClick={() => {
           location.hash = '#/scan';
         }}
-        className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-bg font-medium text-[15px]"
+        className="inline-flex items-center h-12 px-5 rounded-[14px] bg-accent text-on-accent font-medium text-[15px]"
       >
         Retour au scan
       </button>

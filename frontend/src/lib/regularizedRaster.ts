@@ -1,5 +1,5 @@
 import type { HybridField } from './rssiHybridField.js';
-import { lutColourForRssi } from './heatmapColours.js';
+import { rssiToPosition } from './heatmapColours.js';
 import type { RssiRaster } from './heatmapRaster.js';
 
 export interface RssiContour { level: number; a: [number, number]; b: [number, number] }
@@ -27,19 +27,19 @@ export function rssiContours(values: Float32Array, width: number, height: number
   return lines;
 }
 
-export function rasterizeRegularizedRssi(field: HybridField, planWidth: number, planHeight: number, width: number, height: number, lut: Uint8ClampedArray, showEstimated = true): RegularizedRaster {
-  const values = new Float32Array(width * height).fill(NaN), data = new Uint8ClampedArray(width * height * 4);
+export function rasterizeRegularizedRssi(field: HybridField, planWidth: number, planHeight: number, width: number, height: number, lut: Uint8ClampedArray, showEstimated = true, includeContours = true): RegularizedRaster {
+  const values = includeContours ? new Float32Array(width * height).fill(NaN) : null, data = new Uint8ClampedArray(width * height * 4);
   let coveredPixels = 0;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const sample = field.sample(x / (width - 1) * planWidth, (1 - y / (height - 1)) * planHeight);
     if (sample.status === 'NO_DATA' || !showEstimated && sample.status === 'EXTRAPOLATED') continue;
     const i = y * width + x, offset = i * 4;
-    values[i] = sample.rssi;
-    const color = lutColourForRssi(lut, sample.rssi);
+    if (values) values[i] = sample.rssi;
+    const color = Math.round(rssiToPosition(sample.rssi) * 255) * 4;
     const hatch = sample.status === 'EXTRAPOLATED' && (x + y) % 10 === 0;
-    for (let c = 0; c < 3; c++) data[offset + c] = hatch ? Math.round(color[c] * .75 + 255 * .25) : color[c];
-    data[offset + 3] = color[3];
-    if (color[3]) coveredPixels++;
+    for (let c = 0; c < 3; c++) data[offset + c] = hatch ? Math.round(lut[color + c] * .75 + 255 * .25) : lut[color + c];
+    data[offset + 3] = lut[color + 3];
+    if (lut[color + 3]) coveredPixels++;
   }
-  return { width, height, data, coveredPixels, contours: rssiContours(values, width, height) };
+  return { width, height, data, coveredPixels, contours: values ? rssiContours(values, width, height) : [] };
 }

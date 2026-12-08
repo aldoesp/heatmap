@@ -45,7 +45,7 @@ export function usePlanImage({ waitForImageCheck = true }: { waitForImageCheck?:
     const publish = (missing: boolean) => {
       if (!controller.signal.aborted) setImage({ url, missing });
     };
-    void fetch(url, { method: 'HEAD', signal }).then(head => publish(!head.ok), () => publish(true));
+    void fetch(url, { method: 'HEAD', credentials: 'include', signal }).then(head => publish(!head.ok), () => publish(true));
     return () => controller.abort();
   }, [url]);
 

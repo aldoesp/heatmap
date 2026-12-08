@@ -17,12 +17,16 @@ import {
 import { ApiError } from '../../types/api';
 import { useApiQuery } from '../../hooks/useApiQuery';
 import { useHeatmapColours } from '../../hooks/useHeatmapColours';
+import { useTheme } from '../../lib/theme';
 import {
   positionToRssi,
   sanitizeHeatmapColours,
   type HeatmapColours,
   type ColourStop,
 } from '../../lib/heatmapColours';
+
+import { BackupRestore } from './BackupRestore';
+import type { User } from '../../lib/auth';
 
 const SETTINGS_CATEGORIES = [
   {
@@ -42,13 +46,31 @@ const SETTINGS_CATEGORIES = [
     "label": "Couleurs de heatmap",
     "subtitle": "Dégradé et opacité RSSI",
     "words": "couleur couleurs seuils heatmap opacité rssi"
+  },
+  {
+    "key": "appearance",
+    "label": "Apparence",
+    "subtitle": "Thème clair ou sombre",
+    "words": "apparence thème theme clair sombre mode nuit jour système"
+  },
+  {
+    key: 'account',
+    label: 'Compte',
+    subtitle: 'Profil et accès',
+    words: 'compte profil nom adresse e-mail email connexion déconnexion mot de passe'
+  },
+  {
+    key: 'backup',
+    label: 'Sauvegarde',
+    subtitle: 'Importer et restaurer',
+    words: 'sauvegarde restauration importer archive backup tar.gz'
   }
 ] as const;
 type SettingsCategory = typeof SETTINGS_CATEGORIES[number]['key'];
 
 const BSSID_RE = /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i;
 
-export function SettingsPage() {
+export function SettingsPage({ user, onLogout }: { user: User; onLogout: () => Promise<void> }) {
   const [status, setStatus] = useState<AppStatus | null>(null);
   const [iperf, setIperf] = useState<{ available: boolean; version: string | null } | null>(null);
   const [settings, setSettings] = useState<AppSettings>({ iperf_server: '', iperf_duration_s: '', scan_mode: '', heatmap_colours: '' });
@@ -58,6 +80,7 @@ export function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { colours: hookColours, save: saveHeatmapColours, reset: resetHeatmapColours } = useHeatmapColours();
+  const { mode: themeMode, setMode: setThemeMode } = useTheme();
   const [colourDraft, setColourDraft] = useState<{ source: HeatmapColours; value: HeatmapColours } | null>(null);
   const heatmapColours = colourDraft?.source === hookColours ? colourDraft.value : hookColours;
   const setHeatmapColours = (next: SetStateAction<HeatmapColours>) => {
@@ -391,7 +414,7 @@ export function SettingsPage() {
                   'min-h-12 shrink-0 rounded-xl border px-3 py-2 text-left transition-colors lg:w-full',
                   activeSection === category.key
                     ? 'border-accent-border bg-accent-soft text-accent'
-                    : 'border-glass-border-soft bg-glass-bg-soft text-text hover:bg-white/5',
+                    : 'border-glass-border-soft bg-glass-bg-soft text-text hover:bg-hover',
                 ].join(' ')}>
                 <span className="block text-sm font-medium">{category.label}</span>
                 <span className="mt-0.5 hidden text-xs text-text-dim lg:block">{category.subtitle}</span>
@@ -401,6 +424,16 @@ export function SettingsPage() {
           </nav>
         </aside>
         <div className="min-w-0 flex flex-col gap-4">
+        {activeSection === 'account' && <section className="surface p-4 lg:p-5">
+          <h2 className="text-sm font-medium mb-1">Mon compte</h2>
+          <p className="text-sm text-text-dim mb-4">Informations de ton espace Wi-Fi Heatmapper.</p>
+          <dl className="grid gap-3 sm:grid-cols-2">
+            <div><dt className="label mb-1">Nom</dt><dd className="text-sm">{user.name}</dd></div>
+            <div><dt className="label mb-1">Adresse e-mail</dt><dd className="text-sm">{user.email}</dd></div>
+          </dl>
+          <button className="btn-secondary mt-5" type="button" onClick={() => void onLogout()}>Se déconnecter</button>
+        </section>}
+        {activeSection === 'backup' && <BackupRestore />}
         <section style={{ display: activeSection === 'scan' ? undefined : 'none' }} className="surface p-4 lg:p-5">
           <h2 className="text-sm font-medium mb-1">Mode et serveur</h2>
           <p className="text-[13px] text-text-dim mb-4">
@@ -481,7 +514,7 @@ export function SettingsPage() {
                   type="button"
                   disabled={saving}
                   onClick={saveSettings}
-                  className="self-start inline-flex items-center h-11 px-5 rounded-[14px] bg-accent text-bg font-medium text-sm hover:opacity-95 disabled:opacity-40 disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
+                  className="self-start inline-flex items-center h-11 px-5 rounded-[14px] bg-accent text-on-accent font-medium text-sm hover:opacity-95 disabled:opacity-40 disabled:cursor-wait focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
                 >
                   {saving ? 'Enregistrement…' : 'Enregistrer le serveur'}
                 </button>
@@ -510,7 +543,7 @@ export function SettingsPage() {
                   'min-h-9 flex-1 whitespace-nowrap rounded-lg px-3 text-xs font-medium transition-colors',
                   bssidFilter === option.value
                     ? 'bg-accent-soft text-accent'
-                    : 'text-text-dim hover:bg-white/5 hover:text-text',
+                    : 'text-text-dim hover:bg-hover hover:text-text',
                 ].join(' ')}
               >
                 {option.label}
@@ -712,7 +745,7 @@ export function SettingsPage() {
             Personnaliser le dégradé RSSI utilisé sur la carte.
           </p>
           <div
-            className="h-3 rounded-full border border-white/10 mb-3"
+            className="h-3 rounded-full border border-line mb-3"
             style={{
               backgroundImage: `linear-gradient(to right, ${heatmapColours.stops
                 .map((s) => s.color)
@@ -814,7 +847,7 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={saveHeatmap}
-              className="inline-flex items-center h-10 px-4 rounded-xl bg-accent text-bg font-medium text-sm hover:opacity-95"
+              className="inline-flex items-center h-10 px-4 rounded-xl bg-accent text-on-accent font-medium text-sm hover:opacity-95"
             >
               Enregistrer
             </button>
@@ -823,6 +856,40 @@ export function SettingsPage() {
                 {heatmapMsg.text}
               </span>
             )}
+          </div>
+        </section>
+
+        <section style={{ display: activeSection === 'appearance' ? undefined : 'none' }} className="surface p-4 lg:p-5">
+          <h2 className="text-sm font-medium mb-1">Apparence</h2>
+          <p className="text-[13px] text-text-dim mb-4">
+            Choisis le thème de l’interface. « Système » suit le réglage clair ou sombre de ton appareil.
+          </p>
+          <div
+            role="group"
+            aria-label="Thème de l’interface"
+            className="flex h-11 max-w-md overflow-hidden rounded-xl border border-glass-border-soft"
+          >
+            {([
+              { value: 'system', label: 'Système' },
+              { value: 'light', label: 'Clair' },
+              { value: 'dark', label: 'Sombre' },
+            ] as const).map((option) => {
+              const active = themeMode === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setThemeMode(option.value)}
+                  className={[
+                    'flex-1 px-3 text-sm font-medium transition-colors',
+                    active ? 'bg-accent-soft text-accent' : 'text-text-dim hover:text-text',
+                  ].join(' ')}
+                >
+                  {option.label}
+                </button>
+              );
+            })}
           </div>
         </section>
         </div>

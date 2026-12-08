@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.test.json",
+  "compilerOptions": { "rootDir": "src", "outDir": "engine-build" },
+  "include": ["src/lib/heatmapRasterCache.ts", "src/lib/rasterDigest.ts", "src/types/**/*.d.ts"]
+}
