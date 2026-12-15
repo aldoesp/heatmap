@@ -62,6 +62,7 @@ CREATE TABLE IF NOT EXISTS polygons (
 );
 CREATE INDEX IF NOT EXISTS idx_polygons_plan ON polygons(plan_id);
 
+
 -- Noms conviviaux des bornes (BSSID -> nom), par plan (cf. ApMapping upstream)
 CREATE TABLE IF NOT EXISTS ap_mappings (
   id TEXT PRIMARY KEY,
@@ -192,3 +193,10 @@ CREATE TABLE IF NOT EXISTS simulation_scenarios (
   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_sim_scenario_plan ON simulation_scenarios(plan_id);
+
+CREATE TABLE IF NOT EXISTS mesh_corrections (
+  key TEXT PRIMARY KEY,
+  plan_id TEXT NOT NULL REFERENCES plans(id) ON DELETE CASCADE,
+  payload TEXT NOT NULL,
+  version INTEGER NOT NULL
+);

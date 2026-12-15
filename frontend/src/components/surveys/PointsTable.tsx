@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, TriangleAlert } from 'lucide-react';
 import {
   ApiError,
   type NetworkObservation,
@@ -22,6 +22,8 @@ export type PointRow = {
   isEnabled: number;
   createdAt: string;
   rssi: number | null;
+  /** Même ensemble BSSID→RSSI qu'un autre point du plan (doublon probable). */
+  duplicateSuspect?: boolean;
   networks: number;
   scannedAt: string | null;
   ping: number | null;
@@ -52,6 +54,7 @@ type FlatRow = {
   pointN: number;
   x: number;
   y: number;
+  duplicateSuspect: boolean;
   networks: number;
   ping: number | null;
   down: number | null;
@@ -113,6 +116,7 @@ export function PointsTable({ surveyName, rows, onBack }: Props) {
         pointN,
         x: r.x,
         y: r.y,
+        duplicateSuspect: r.duplicateSuspect ?? false,
         networks: r.networks,
         ping: r.ping,
         down: r.down,
@@ -195,6 +199,8 @@ export function PointsTable({ surveyName, rows, onBack }: Props) {
     return sorted;
   }, [rows, details, sortKey, asc, weakOnly]);
 
+  const duplicateCount = rows.filter((r) => r.duplicateSuspect).length;
+
   const loadedCount = useMemo(
     () =>
       rows.filter((r) => {
@@ -256,6 +262,12 @@ export function PointsTable({ surveyName, rows, onBack }: Props) {
             {flat.length} mesure{flat.length > 1 ? 's' : ''} · {rows.length} point
             {rows.length > 1 ? 's' : ''}
             {loadedCount < rows.length && ` · chargement ${loadedCount}/${rows.length}`}
+            {duplicateCount > 0 && (
+              <span className="text-warn">
+                {' '}· {duplicateCount} point{duplicateCount > 1 ? 's' : ''} en doublon
+                probable (même ensemble BSSID→RSSI)
+              </span>
+            )}
           </p>
         </div>
         <label className="ml-auto flex items-center gap-2 text-[13px] text-text-dim">
@@ -304,6 +316,15 @@ export function PointsTable({ surveyName, rows, onBack }: Props) {
               <tr key={f.key} className="group border-t border-glass-border-soft hover:bg-glass-bg transition-colors duration-ui">
                 <td className="px-3 py-2 font-mono text-text sticky left-0 bg-glass-bg group-hover:bg-glass-bg whitespace-nowrap">
                   {f.pointN} · {(f.x * 100).toFixed(0)}% / {(f.y * 100).toFixed(0)}%
+                  {f.duplicateSuspect && (
+                    <span
+                      className="ml-2 inline-flex items-center gap-1 text-[11px] text-warn"
+                      title="Même ensemble BSSID→RSSI qu'un autre point du plan : doublon probable (cache de scan rejoué)"
+                    >
+                      <TriangleAlert className="h-3 w-3" aria-hidden />
+                      doublon probable
+                    </span>
+                  )}
                 </td>
                 {f.noScan ? (
                   <td colSpan={11} className="px-3 py-2 font-mono text-text-dim">

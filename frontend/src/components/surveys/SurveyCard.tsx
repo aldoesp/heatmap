@@ -1,12 +1,16 @@
-import { EllipsisVertical } from 'lucide-react';
+import { EllipsisVertical, TriangleAlert } from 'lucide-react';
 import { QualityBadge } from './QualityBadge';
 import { SurveyThumbnail } from './SurveyThumbnail';
 import { formatDateShort, qualityFromRssi } from '../../lib/signal';
+import { formatPercent } from '../../lib/format';
+import { DEFAULT_RSSI_THRESHOLD_DB, rssiPointStats } from '../../lib/surveyStats';
 import type { SurveySummary } from '../../hooks/useSurveysLibrary';
 
 type Props = {
   survey: SurveySummary;
   busy: boolean;
+  /** Seuil RSSI (dBm) pour la part de points au-dessus ; défaut -70. */
+  thresholdDb?: number;
   onOpenMenu: (survey: SurveySummary) => void;
   onHeatmap: (survey: SurveySummary) => void;
   selectable?: boolean;
@@ -17,6 +21,7 @@ type Props = {
 export function SurveyCard({
   survey,
   busy,
+  thresholdDb = DEFAULT_RSSI_THRESHOLD_DB,
   onOpenMenu,
   onHeatmap,
   selectable = false,
@@ -24,6 +29,8 @@ export function SurveyCard({
   onSelect,
 }: Props) {
   const quality = qualityFromRssi(survey.avgRssi);
+  const stats = rssiPointStats(survey.bestRssiValues, thresholdDb);
+  const duplicateCount = survey.duplicatePointIds.length;
   const activate = () => {
     if (selectable) onSelect?.(survey);
     else onOpenMenu(survey);
@@ -67,12 +74,34 @@ export function SurveyCard({
             {formatDateShort(survey.createdAt)} · {survey.pointCount} point
             {survey.pointCount > 1 ? 's' : ''} · {survey.apCount} AP
           </div>
-          <div className="mt-2 flex items-center gap-2">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="font-mono text-[12px] text-text">
               {survey.avgRssi === null ? '—' : `${Math.round(survey.avgRssi)} dBm`}
             </span>
             <QualityBadge quality={quality} />
+            <span
+              className="font-mono text-[11px] text-text-dim"
+              title={
+                stats.count === 0
+                  ? 'Aucun point mesuré'
+                  : `${stats.countAtOrAboveThreshold}/${stats.count} points ont un meilleur RSSI ≥ ${thresholdDb} dBm`
+              }
+            >
+              ≥ {thresholdDb} dBm :{' '}
+              {stats.percentAtOrAboveThreshold === null
+                ? '—'
+                : formatPercent(stats.percentAtOrAboveThreshold / 100)}
+            </span>
           </div>
+          {duplicateCount > 0 && (
+            <div
+              className="mt-1 flex items-center gap-1 text-[11px] text-warn"
+              title="Points dont l'ensemble BSSID→RSSI est identique à un autre point du plan : doublon probable (cache de scan rejoué). Voir le détail des points."
+            >
+              <TriangleAlert className="h-3 w-3 shrink-0" aria-hidden />
+              {duplicateCount} point{duplicateCount > 1 ? 's' : ''} en doublon probable
+            </div>
+          )}
         </div>
         <span
           className={['pt-0.5 text-muted', selectable && 'invisible'].filter(Boolean).join(' ')}

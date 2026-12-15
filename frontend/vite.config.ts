@@ -13,7 +13,9 @@ export default defineConfig({
     proxy: {
       '/api': {
         target: backendTarget,
-        changeOrigin: true,
+        // Preserve the browser-facing Host for the restore Origin check.
+        // Fetch Metadata headers may be absent on HTTP LAN origins.
+        changeOrigin: false,
       },
       '/uploads': {
         target: backendTarget,

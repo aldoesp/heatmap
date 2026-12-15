@@ -4,12 +4,21 @@ import { useSurveysLibrary, type SurveySummary } from '../../hooks/useSurveysLib
 import {
   downloadFullBackup,
   exportPlansZip,
+  getHeatmap,
   importSurveys,
   previewSurveyImport,
   type SurveyImportPreview,
   type SurveyImportResolution,
   type SurveyImportResult,
 } from '../../lib/api';
+import {
+  buildBestPerPointCsv,
+  buildPlanStatsCsv,
+  clampRssiThreshold,
+  DEFAULT_RSSI_THRESHOLD_DB,
+  duplicatePointIds,
+} from '../../lib/surveyStats';
+import { getRssiThresholdDb, setRssiThresholdDb } from '../../lib/storage';
 import { ApiError } from '../../types/api';
 import { SurveyCard } from './SurveyCard';
 import { SurveySheet } from './SurveySheet';
@@ -38,8 +47,14 @@ function downloadBlob(blob: Blob, filename: string) {
   link.download = filename;
   document.body.appendChild(link);
   link.click();
-  link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+function downloadCsv(filename: string, content: string) {
+  downloadBlob(
+    new Blob(['\ufeff' + content], { type: 'text/csv;charset=utf-8' }),
+    filename,
+  );
 }
 
 export function SurveysLibraryPage() {
@@ -78,6 +93,10 @@ export function SurveysLibraryPage() {
   const zipRef = useRef<HTMLInputElement>(null);
   const csvRef = useRef<HTMLInputElement>(null);
   const toastTimer = useRef<number | null>(null);
+  const [thresholdDb, setThresholdDb] = useState(() =>
+    clampRssiThreshold(getRssiThresholdDb(DEFAULT_RSSI_THRESHOLD_DB)),
+  );
+  const [thresholdInput, setThresholdInput] = useState(() => String(thresholdDb));
 
   useEffect(
     () => () => {
@@ -174,6 +193,41 @@ export function SurveysLibraryPage() {
     }
   };
 
+  const onExportPlanStats = (plans: SurveySummary[]) => {
+    if (plans.length === 0) return;
+    downloadCsv(
+      'releves-statistiques.csv',
+      buildPlanStatsCsv(
+        plans.map((s) => ({ plan: s.name, bestValues: s.bestRssiValues })),
+        thresholdDb,
+      ),
+    );
+    showToast('Export prêt.');
+  };
+
+  const onExportBestPerPoint = async (survey: SurveySummary) => {
+    try {
+      const heat = details.get(survey.id)?.heat ?? (await getHeatmap(survey.id));
+      downloadCsv(
+        `${survey.name}-meilleur-rssi-par-point.csv`,
+        buildBestPerPointCsv(survey.name, heat),
+      );
+      showToast('Export prêt.');
+    } catch {
+      showToast('Impossible d’exporter les points.');
+    }
+  };
+
+  const onThresholdInput = (raw: string) => {
+    setThresholdInput(raw);
+    const value = Number(raw);
+    if (raw.trim() !== '' && Number.isFinite(value)) {
+      const clamped = clampRssiThreshold(value);
+      setThresholdDb(clamped);
+      setRssiThresholdDb(clamped);
+    }
+  };
+
   const performImport = async (
     file: File,
     resolutions: Record<string, SurveyImportResolution>,
@@ -253,6 +307,7 @@ export function SurveysLibraryPage() {
       const prev = best.get(row.scan_point_id);
       if (prev === undefined || row.rssi > prev) best.set(row.scan_point_id, row.rssi);
     }
+    const duplicateIds = duplicatePointIds(heat);
     return history.map((h) => {
       const last = h.scans[h.scans.length - 1];
       return {
@@ -265,6 +320,7 @@ export function SurveysLibraryPage() {
         planId: h.plan_id,
         createdAt: h.created_at,
         rssi: best.get(h.id) ?? null,
+        duplicateSuspect: duplicateIds.has(h.id),
         scans: h.scans,
         networks: last?.network_count ?? 0,
         scannedAt: last?.scanned_at ?? null,
@@ -304,6 +360,16 @@ export function SurveysLibraryPage() {
           >
             <Download className="h-4 w-4" aria-hidden />
             {backingUp ? 'Sauvegarde en cours…' : 'Sauvegarde complète'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onExportPlanStats(surveys)}
+            disabled={surveys.length === 0}
+            className="btn-secondary h-10"
+            title={`Statistiques par plan (CSV), seuil ≥ ${thresholdDb} dBm`}
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            Stats CSV
           </button>
           <button
             type="button"
@@ -424,6 +490,21 @@ export function SurveysLibraryPage() {
             </button>)}
           </div>}
         </div>
+        <label className="field flex items-center gap-2 md:w-56" title="Part des points dont le meilleur RSSI est ≥ ce seuil">
+          <span className="whitespace-nowrap text-[13px] text-text-dim">Seuil RSSI</span>
+          <input
+            type="number"
+            min={-127}
+            max={0}
+            step={1}
+            value={thresholdInput}
+            onChange={(e) => onThresholdInput(e.target.value)}
+            onBlur={() => setThresholdInput(String(thresholdDb))}
+            aria-label="Seuil RSSI en dBm"
+            className="w-full min-w-0 bg-transparent font-mono text-[13px] text-text focus:outline-none"
+          />
+          <span className="text-[13px] text-text-dim">dBm</span>
+        </label>
       </div>
 
       {error && (
@@ -474,6 +555,7 @@ export function SurveysLibraryPage() {
               key={s.id}
               survey={s}
               busy={busyId === s.id}
+              thresholdDb={thresholdDb}
               selectable={selecting}
               selected={selectedIds.has(s.id)}
               onSelect={(survey) => toggleSelected(survey.id)}
@@ -501,6 +583,14 @@ export function SurveysLibraryPage() {
             setSheet(null);
             exportCsv(s);
             showToast('Export prêt.');
+          }}
+          onExportStats={(s) => {
+            setSheet(null);
+            onExportPlanStats([s]);
+          }}
+          onExportBestPerPoint={(s) => {
+            setSheet(null);
+            void onExportBestPerPoint(s);
           }}
           onDelete={(s) => {
             setSheet(null);

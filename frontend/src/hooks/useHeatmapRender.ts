@@ -19,7 +19,7 @@ function imageUrl(image: HeatmapImage): Promise<string | null> {
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(URL.createObjectURL(blob)) : reject(new Error('Impossible de préparer la couverture.')), 'image/png'));
 }
 
-const EMPTY_METADATA: HeatmapMetadata = { bssids: [], uncoveredZones: [] };
+const EMPTY_METADATA: HeatmapMetadata = { bssids: [], uncoveredZones: [], meshes: [] };
 const displayCache = createHeatmapDisplayCache(createHeatmapWorkerPort, { readPrepared: readPreparedRaster });
 type DisplaySession = Omit<ReturnType<typeof displayCache.acquire>, 'result'>;
 

@@ -5,7 +5,7 @@ export type ThemeMode = 'light' | 'dark' | 'system';
 export type ResolvedTheme = 'light' | 'dark';
 
 const THEME_KEY = 'heatmap:theme';
-const LIGHT_QUERY = '(prefers-color-scheme: light)';
+const DARK_QUERY = '(prefers-color-scheme: dark)';
 const listeners = new Set<() => void>();
 
 function readMode(): ThemeMode {
@@ -19,8 +19,8 @@ function readMode(): ThemeMode {
 }
 
 function readSystem(): ResolvedTheme {
-  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'dark';
-  return window.matchMedia(LIGHT_QUERY).matches ? 'light' : 'dark';
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return 'light';
+  return window.matchMedia(DARK_QUERY).matches ? 'dark' : 'light';
 }
 
 let mode: ThemeMode = readMode();
@@ -76,9 +76,9 @@ function init(): void {
   if (typeof window === 'undefined') return;
   applyTheme(resolveTheme());
 
-  const media = window.matchMedia?.(LIGHT_QUERY);
+  const media = window.matchMedia?.(DARK_QUERY);
   media?.addEventListener?.('change', () => {
-    systemTheme = media.matches ? 'light' : 'dark';
+    systemTheme = media.matches ? 'dark' : 'light';
     if (mode === 'system') emit();
   });
 

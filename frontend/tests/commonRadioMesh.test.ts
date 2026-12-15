@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ALL_RADIOS, buildCommonRadioMeshes } from '../src/lib/commonRadioMesh.js';
+import { meshFingerprint, meshKey } from '../src/lib/meshCorrections.js';
+import { buildRssiMeshes } from '../src/lib/heatmapRssi.js';
+import { createHeatmapRender, type HeatmapRenderInput } from '../src/lib/heatmapRender.js';
+import { heatmapRasterKey } from '../src/lib/heatmapRasterCache.js';
+import { buildColourLut, DEFAULT_HEATMAP_COLOURS } from '../src/lib/heatmapColours.js';
+import type { HeatmapRow } from '../src/types/api.js';
+const plan = { id:'p', width:40, height:40 };
+const rows = [[.1,.1,-50],[.9,.1,-60],[.9,.9,-70],[.1,.9,-55]].map(([x,y,rssi],i)=>({scan_point_id:String(i),plan_id:'p',survey_id:'s',x,y,rssi,bssid:i<2?'aa:bb:cc:dd:ee:01':'aa:bb:cc:dd:ee:02',band:i<2?'2.4GHz':'5GHz',frequency_mhz:i<2?2412:5180} as HeatmapRow));
+const input: HeatmapRenderInput = {plan,measurements:rows,commonRadios:true,metric:'rssi',calculation:'hybrid',polygons:[],points:[],apPositions:[],accessPoints:[],radius:10,bands:[],lut:buildColourLut(DEFAULT_HEATMAP_COLOURS),showEstimated:true};
+test('common geometry connects points across radios and bands',()=>{
+ assert.equal(buildRssiMeshes(rows,plan).meshes.length,0);
+ const mesh=buildCommonRadioMeshes(rows,plan,[]).meshes[0];
+ assert.equal(mesh.scope.bssid,ALL_RADIOS);assert.equal(mesh.points.length,4);assert.equal(mesh.triangles.length,2);
+ assert.equal(createHeatmapRender(input).sample(20,20).status,'INTERPOLATED');
+ assert.notEqual(heatmapRasterKey(input),heatmapRasterKey({...input,commonRadios:false}));
+ const correction={key:meshKey(mesh),fingerprint:meshFingerprint(mesh,[]),triangles:[],version:1};
+ assert.equal(createHeatmapRender({...input,corrections:[correction]}).sample(20,20).status,'NO_DATA');
+ assert.equal(createHeatmapRender({...input,corrections:[correction]}).metadata.meshes[0].correctionVersion,1);
+ assert.equal(createHeatmapRender({...input,commonRadios:false,corrections:[correction]}).metadata.meshes.length,0);
+});
+test('best signal at each point, no joining across surveys, input observations unchanged',()=>{
+ const original=JSON.stringify(rows);
+ const extra={...rows[0],bssid:'aa:bb:cc:dd:ee:03',rssi:-35};
+ const mesh=buildCommonRadioMeshes([...rows,extra],plan,[]).meshes[0];
+ assert.equal(mesh.points.find(p=>p.sourceId==='0')?.rssi,-35);
+ assert.equal(JSON.stringify(rows),original);
+ assert.equal(buildCommonRadioMeshes(rows.map((r,i)=>({...r,survey_id:i<2?'a':'b'})),plan,[]).meshes.length,0);
+});

@@ -13,6 +13,7 @@ import {
 export interface DirectionalOptions {
   /** Longueur maximale du prolongement IP en pixels. Zéro désactive le prolongement. */
   maxDistancePx?: number;
+  includeUnsupported?: boolean;
   /** Fournir le polygone correspondant au polygonId d'un maillage contraint. */
   zone?: RssiPolygonConstraint;
 }
@@ -86,7 +87,7 @@ export function createDirectionalField(mesh: InterpolationMesh, options: Directi
   const faces: { id: string; plane: PreparedTriangle; exits: Exit[] }[] = [];
   const incidence = new Map<string, number>();
   for (const [index, triangle] of mesh.triangles.entries()) {
-    if (!triangle.supported) continue;
+    if (!options.includeUnsupported && !triangle.supported) continue;
     const plane = mesh.preparedTriangles
       ? mesh.preparedTriangles[index]
       : prepareBarycentricTriangle(triangle);

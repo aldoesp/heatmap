@@ -1,3 +1,5 @@
+import { buildCommonRadioMeshes } from './commonRadioMesh.js';
+import { correctedMesh, meshKey, meshFingerprint, type MeshCorrection } from './meshCorrections.js';
 import type { HeatmapRow } from '../types/api.js';
 import type { PlanReference } from './triangulation.js';
 import { buildRssiMeshes, findUncoveredZones, type RssiPolygonConstraint, type UncoveredZone } from './heatmapRssi.js';
@@ -20,6 +22,8 @@ export interface CoveragePoint { x: number; y: number; value: number }
 export interface CoverageBand { min: number; color: string }
 
 export interface HeatmapRenderInput {
+  commonRadios?: boolean;
+  corrections?: MeshCorrection[];
   metric: 'rssi' | 'speed';
   calculation: RssiCalculation | 'idw'; // IDW is retained for internal experiments.
   directionalMaxDistancePx?: number;
@@ -37,7 +41,14 @@ export interface HeatmapRenderInput {
   maxRasterDimension?: number;
 }
 
-export interface HeatmapMetadata { bssids: string[]; uncoveredZones: UncoveredZone[] }
+export interface HeatmapMesh {
+  scope: import('./triangulation.js').InterpolationScope;
+  correctionVersion?: number;
+  correctionStale?: boolean;
+  polygonId: string | null;
+  triangles: { id: string; supported: boolean; vertices: [number, number][] }[];
+}
+export interface HeatmapMetadata { bssids: string[]; uncoveredZones: UncoveredZone[]; meshes: HeatmapMesh[] }
 export interface HeatmapImage extends RssiRaster { contours: RssiContour[] }
 export interface HeatmapRenderResult {
   image: HeatmapImage;
@@ -111,13 +122,25 @@ function rasterizeSpeed(input: HeatmapRenderInput): HeatmapImage {
 
 function fitRssi(input: HeatmapRenderInput) {
   const { plan, measurements, polygons } = input;
-  const model = buildRssiMeshes(measurements, plan, { polygons });
+  const model = input.calculation === 'hybrid' && input.commonRadios
+    ? buildCommonRadioMeshes(measurements, plan, polygons)
+    : buildRssiMeshes(measurements, plan, { polygons });
+  if (input.calculation === 'hybrid') model.meshes = model.meshes.map(mesh => {
+    const correction = input.corrections?.find(c => c.key === meshKey(mesh));
+    return correction?.triangles && correction.fingerprint === meshFingerprint(mesh, polygons)
+      ? correctedMesh(mesh, correction.triangles, polygons) : mesh;
+  });
+  const measured = indexMeasuredRssi(measurements, plan, polygons, heatmapRasterSize(input));
+  if (input.calculation === 'delaunay') {
+    const field = buildDirectionalCoverageField(model.meshes, polygons, undefined, true);
+    return { model, measured, field };
+  }
   const field = input.calculation === 'directional'
     ? buildDirectionalCoverageField(model.meshes, polygons, input.directionalMaxDistancePx)
     : input.calculation !== 'hybrid'
     ? buildRegularizedRssiField(measurements, plan, polygons, model.meshes, 1, input.calculation)
     : buildCoverageField(model.meshes, polygons, input.apPositions, input.accessPoints);
-  const measured = indexMeasuredRssi(measurements, plan, polygons, heatmapRasterSize(input));
+
   const sample = (x: number, y: number) => measured.sampleAt(x, y) ?? field.sample(x, y);
   return { model, measured, field: { ...field, sample } };
 }
@@ -134,7 +157,7 @@ export function prepareHeatmapProbe(input: HeatmapRenderInput): (x: number, y: n
 export function createHeatmapRender(input: HeatmapRenderInput): HeatmapRenderResult & { sample: (x: number, y: number) => HybridSample } {
   const start = performance.now();
   if (input.metric === 'speed') {
-    return { image: rasterizeSpeed(input), metadata: { bssids: [], uncoveredZones: [] }, durationMs: performance.now() - start,
+    return { image: rasterizeSpeed(input), metadata: { bssids: [], uncoveredZones: [], meshes: [] }, durationMs: performance.now() - start,
       sample: noData };
   }
   const { plan, polygons, lut, showEstimated } = input;
@@ -142,7 +165,7 @@ export function createHeatmapRender(input: HeatmapRenderInput): HeatmapRenderRes
   const size = heatmapRasterSize(input);
   let image: HeatmapImage;
   if (input.calculation !== 'hybrid') {
-    image = rasterizeRegularizedRssi(field, plan.width, plan.height, size.width, size.height, lut, showEstimated, input.calculation !== 'directional');
+    image = rasterizeRegularizedRssi(field, plan.width, plan.height, size.width, size.height, lut, showEstimated, input.calculation === 'regularized' || input.calculation === 'idw');
   } else {
     const raster = polygons.length
       ? rasterizeRssiHybrid(field, zonePredicate(input), plan.width, plan.height, size.width, size.height, lut, .75, showEstimated)
@@ -150,5 +173,11 @@ export function createHeatmapRender(input: HeatmapRenderInput): HeatmapRenderRes
     image = { ...(raster ?? { ...size, data: new Uint8ClampedArray(size.width * size.height * 4), coveredPixels: 0 }), contours: [] };
   }
   return { image, sample: (x, y) => ({ ...field.sample(x, y) }), durationMs: performance.now() - start,
-    metadata: { bssids: [...measured.bssids], uncoveredZones: findUncoveredZones(model, polygons, plan) } };
+    metadata: { meshes: model.meshes.map(mesh => ({
+      correctionVersion: input.calculation === 'hybrid' ? input.corrections?.find(c => c.key === meshKey(mesh) && c.triangles !== null && c.fingerprint === meshFingerprint(mesh, polygons))?.version : undefined,
+      correctionStale: input.calculation === 'hybrid' && !!input.corrections?.some(c => c.key === meshKey(mesh) && c.triangles !== null && c.fingerprint !== meshFingerprint(mesh, polygons)),
+      scope: mesh.scope, polygonId: mesh.polygonId ?? null,
+      triangles: mesh.triangles.map(t => ({ id: t.id, supported: t.supported,
+        vertices: [t.a, t.b, t.c].map(p => [p.yPx, p.xPx] as [number, number]) })),
+    })), bssids: [...measured.bssids], uncoveredZones: findUncoveredZones(model, polygons, plan) } };
 }

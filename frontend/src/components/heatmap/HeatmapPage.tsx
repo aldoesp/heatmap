@@ -1,3 +1,6 @@
+import { MeshEditor } from './MeshEditor';
+import { useMeshCorrections } from '../../hooks/useMeshCorrections';
+import type { MeshCorrection } from '../../lib/meshCorrections';
 import { PngZip, sanitizeZipName, type HeatmapZipManifestImage } from '../../lib/exportZip';
 import { planRegionFromBounds, type ExportArea, type PlanRegion } from '../../lib/exportRegion';
 import type { HeatmapWorkerResponse } from '../../lib/heatmapWorkerClient';
@@ -33,6 +36,7 @@ import {
   setHeatmapRadius,
   calculateAutoRadius,
 } from '../../lib/heatmap';
+import { TriangleMeshLayer } from './TriangleMeshLayer';
 import { CoverageOverlay } from './CoverageOverlay';
 import { BatchExportPanel } from './BatchExportPanel';
 import { useHeatmapRender } from '../../hooks/useHeatmapRender';
@@ -242,7 +246,9 @@ export function HeatmapPage() {
   const [exportingPng, setExportingPng] = useState(false);
   const [exportPngError, setExportPngError] = useState<string | null>(null);
   const [showMeasurements, setShowMeasurements] = useState(true);
-  const [calculation, setCalculation] = useState<RssiCalculation>('regularized');
+  const [showTriangles, setShowTriangles] = useState(false);
+  const [commonRadios, setCommonRadios] = useState(false);
+  const [calculation, setCalculation] = useState<RssiCalculation>('hybrid');
   const [networks, setNetworks] = useState<NetworkInfo[]>([]);
   const [networksPlanId, setNetworksPlanId] = useState<string | null>(null);
   const [ssid, setSsid] = useState('');
@@ -476,6 +482,7 @@ export function HeatmapPage() {
     settled: () => setPolygonsLoading(false),
   });
 
+
   const visiblePolygons = useMemo(
     () =>
       plan ? polygons.filter((polygon) => polygon.planId === plan.id) : [],
@@ -591,6 +598,7 @@ export function HeatmapPage() {
   }, [rows, plan]);
   const radius = selectedRadius ?? autoRadius;
 
+  const useCommonRadios = commonRadios && !bssid && !ssid && !band && !onlyConnected;
   const showingSpeed = metric === 'speed';
 
   // Une valeur par point de mesure : le meilleur RSSI (l'API renvoie une
@@ -615,21 +623,42 @@ export function HeatmapPage() {
     () => plan && accessPoints?.planId === plan.id ? accessPoints.items : [],
     [accessPoints, plan],
   );
+  const corrections = useMeshCorrections(plan?.id);
+  const [editingMesh, setEditingMesh] = useState(false);
+  const [meshPreview, setMeshPreview] = useState<MeshCorrection | null>(null);
+  const effectiveCorrections = useMemo(() => meshPreview
+    ? [...corrections.items.filter(c => c.key !== meshPreview.key), meshPreview]
+    : corrections.items, [corrections.items, meshPreview]);
   const renderInput = useMemo<HeatmapRenderInput | null>(() => {
-    if (!plan || dataLoading || imageMissing || (showingSpeed ? !speedRows.length : !rows.length)) return null;
+    if (!plan || corrections.loading || corrections.error || dataLoading || imageMissing || (showingSpeed ? !speedRows.length : !rows.length)) return null;
     return {
-      metric, calculation, plan: { id: plan.id, width: plan.width, height: plan.height },
+      commonRadios: useCommonRadios, corrections: effectiveCorrections, metric, calculation, plan: { id: plan.id, width: plan.width, height: plan.height },
       measurements: rows, points: coveragePoints, polygons: visiblePolygons,
       apPositions, accessPoints: visibleAccessPoints, radius,
       bands: showingSpeed ? SPEED_BANDS : RSSI_BANDS, lut: rssiLut, showEstimated,
     };
-  }, [plan, dataLoading, imageMissing, showingSpeed, speedRows, rows, metric, calculation,
+  }, [useCommonRadios, effectiveCorrections, corrections.loading, corrections.error, plan, dataLoading, imageMissing, showingSpeed, speedRows, rows, metric, calculation,
     coveragePoints, visiblePolygons, apPositions, visibleAccessPoints, radius, rssiLut, showEstimated]);
   const rendering = useHeatmapRender(renderInput);
+  useEffect(() => {
+    if (!editingMesh) return;
+    const guard = (event: Event) => {
+      const element = event.target as HTMLElement;
+      if (element.closest('[aria-label="Éditeur des triangles"]') || element.closest('.leaflet-container')) return;
+      if (element.closest('button,select,input,a')) {event.preventDefault();event.stopPropagation();}
+    };
+    document.addEventListener('click',guard,true);
+    document.addEventListener('keydown',guard,true);
+    return () => {document.removeEventListener('click',guard,true);document.removeEventListener('keydown',guard,true);};
+  }, [editingMesh]);
+  const meshExportLabel = (metadata: HeatmapRenderResult['metadata']) => {
+    const versions = metadata.meshes.filter(m => m.correctionVersion !== undefined).map(m => `${m.scope.bssid === '@all-radios' ? 'Toutes les radios' : m.scope.bssid} v${m.correctionVersion}`);
+    return versions.length ? `Corrigé : ${versions.join(', ')}` : metadata.meshes.some(m => m.scope.bssid === '@all-radios') ? 'Commun toutes radios · automatique' : 'Automatique';
+  };
   const renderForExport = rendering.renderForExport;
 
   const handleExportZip = async (selected: string[], area: ExportArea) => {
-    if (!plan || !imageUrl || batchRef.current || !selected.length) return;
+    if (editingMesh || !plan || !imageUrl || batchRef.current || !selected.length) return;
     const controller = new AbortController();
     batchRef.current = controller;
     setBatchBusy(true); setBatchError(null); setBatchProgress('Préparation…');
@@ -679,7 +708,7 @@ export function HeatmapPage() {
         }
         const points = [...best.values()];
         const input: HeatmapRenderInput = {
-          metric: 'rssi', calculation, plan: { id: plan.id, width: plan.width, height: plan.height },
+          corrections: corrections.items, metric: 'rssi', calculation, plan: { id: plan.id, width: plan.width, height: plan.height },
           measurements, points: [], polygons: visiblePolygons, apPositions, accessPoints: visibleAccessPoints,
           radius: selectedRadius ?? calculateAutoRadius(points, plan.width, plan.height),
           bands: RSSI_BANDS, lut: rssiLut, showEstimated, maxRasterDimension: EXPORT_RASTER_DIMENSION,
@@ -692,7 +721,7 @@ export function HeatmapPage() {
         const blob = await createPlanPngBlob({
           planImageUrl: imageUrl, heatmapImage: result.image, width: plan.width, height: plan.height,
           opacity: layerOpacity, fileName, rssiLut, region,
-          metadata: { planName: plan.name, ssid, bssid: target, band, calculation, exportedAt },
+          metadata: { mesh: meshExportLabel(result.metadata), planName: plan.name, ssid, bssid: target, band, calculation, exportedAt },
           accessPoints: visibleAccessPoints,
           measurementPoints: points, showMeasurementPoints: showMeasurements,
         });
@@ -700,7 +729,7 @@ export function HeatmapPage() {
         step('Écriture ZIP…');
         await serializeAdd(() => zip.add(fileName, blob));
         added++;
-        manifestImages.push({ file: fileName, bssid: target, ssid: ssid ?? '', band: band ?? '', calculation });
+        manifestImages.push({ file: fileName, bssid: target, ssid: ssid ?? '', band: band ?? '', calculation, mesh: meshExportLabel(result.metadata) });
       } catch (err) {
         if (controller.signal.aborted) return;
         errors.push({ bssid: target, message: err instanceof Error ? err.message : String(err) });
@@ -766,7 +795,7 @@ export function HeatmapPage() {
         fileName: planPngFileName(plan.name),
         rssiLut,
         metadata: {
-          planName: plan.name,
+          mesh: meshExportLabel(exported.metadata), planName: plan.name,
           ssid,
           bssid,
           band,
@@ -826,6 +855,7 @@ export function HeatmapPage() {
     },
     [plan, displayedBssid, saveApPosition]
   );
+
 
   const handleApDragEnd = useCallback(
     (draggedBssid: string, latlng: L.LatLng) => {
@@ -979,6 +1009,7 @@ export function HeatmapPage() {
                 {([
                   { value: 'regularized', label: 'Régularisé', help: 'Lisse le signal et estime au-delà des points.' },
                   { value: 'hybrid', label: 'Hybride', help: 'Privilégie les mesures proches.' },
+                  { value: 'delaunay', label: 'Delaunay', help: 'Interpole dans tous les triangles et estime le signal près des bords.' },
                   { value: 'directional', label: 'Directionnel', help: directionalDescription },
                 ] as const).map((option) => {
                   const active = calculation === option.value;
@@ -986,14 +1017,16 @@ export function HeatmapPage() {
                     <button key={option.value} type="button" aria-pressed={active}
                       aria-label={`${option.label} : ${option.help}`}
                       onClick={() => setCalculation(option.value)}
-                      className={`${option.value === 'directional' ? 'col-span-2' : ''} min-h-11 rounded-lg px-2 text-xs font-medium transition-colors sm:text-sm ${active ? 'border border-accent-border bg-accent-soft text-accent shadow-sm' : 'border border-transparent text-text-dim hover:bg-hover hover:text-text'}`}>
+                      className={`min-h-11 rounded-lg px-2 text-xs font-medium transition-colors sm:text-sm ${active ? 'border border-accent-border bg-accent-soft text-accent shadow-sm' : 'border border-transparent text-text-dim hover:bg-hover hover:text-text'}`}>
                       {option.label}
                     </button>
                   );
                 })}
               </div>
               <p className="mt-1.5 min-h-8 text-[11px] leading-relaxed text-text-dim" aria-live="polite">
-                {calculation === 'regularized'
+                {calculation === 'delaunay'
+                  ? 'Le signal est interpolé entre les trois mesures de chaque triangle. Les hachures montrent le prolongement du signal près des bords du maillage.'
+                  : calculation === 'regularized'
                   ? 'Carte lissée, avec estimation possible hors des points mesurés.'
                   : calculation === 'directional'
                     ? directionalDescription
@@ -1013,6 +1046,22 @@ export function HeatmapPage() {
         <a href="#/scan" className="btn-secondary mt-3 min-h-11 w-full">Ajouter des mesures</a>
         <h3 className="mb-2 mt-4 text-xs font-semibold text-text-dim">Outils de la carte</h3>
           <div id="heatmap-map-tools" aria-label="Outils de la carte" className="mb-3 flex flex-col items-stretch gap-2 rounded-xl border border-glass-border-soft bg-glass-bg-soft p-2 sm:p-3 [&>button]:w-full [&>button]:justify-start">
+            {!showingSpeed && calculation === 'hybrid' && !editingMesh && <label className="text-xs text-text-dim">
+              Maillage de calcul
+              <select aria-label="Maillage de calcul" className="mt-1 min-h-11 w-full rounded-xl border border-glass-border-soft bg-bg px-2 text-text" value={useCommonRadios ? 'all' : 'radio'} onChange={event => {
+                const all = event.target.value === 'all';
+                setCommonRadios(all);
+                if (all) { setBssid(''); setSsid(''); setBand(''); setOnlyConnected(false); }
+              }}>
+                <option value="radio">Séparé par radio</option>
+                <option value="all">Toutes les radios — meilleur signal par point</option>
+              </select>
+              {useCommonRadios && <p className="mt-2">Maillage commun : tu peux relier les mesures de toutes les radios. Le meilleur signal mesuré est retenu à chaque point. Les filtres radio, réseau et bande ont été retirés.</p>}
+            </label>}
+            {!showingSpeed && calculation === 'hybrid' && !editingMesh && <button type="button" className="btn-secondary min-h-11" disabled={!renderInput || drawing || !!editing || placingAp} onClick={() => setEditingMesh(true)}>Modifier les triangles</button>}
+            {rendering.metadata.meshes.some(m => m.correctionStale) && <p role="status">Correction obsolète : les mesures ou la zone ont changé. Maillage automatique utilisé.</p>}
+            {corrections.error && <p role="alert">{corrections.error}<button onClick={() => void corrections.reload().catch(() => {})}>Réessayer</button></p>}
+            {editingMesh && <p className="text-xs">Enregistre ou abandonne les modifications avant d’exporter ou de changer les filtres.</p>}
             <button
               type="button"
               aria-pressed={showMeasurements}
@@ -1032,6 +1081,19 @@ export function HeatmapPage() {
               )}
               {showMeasurements ? 'Masquer les points' : 'Afficher les points'}
             </button>
+            {!showingSpeed && <>
+              <button type="button" aria-pressed={showTriangles}
+                onClick={() => setShowTriangles(value => !value)}
+                className={`inline-flex items-center gap-2 min-h-11 px-4 rounded-xl border text-sm font-medium ${showTriangles ? 'bg-accent-soft text-accent border-accent-border' : 'text-text-dim border-glass-border-soft hover:text-text'}`}>
+                {showTriangles ? <EyeOff size={16} aria-hidden /> : <Eye size={16} aria-hidden />}
+                {showTriangles ? 'Masquer les triangles' : 'Afficher les triangles'}
+              </button>
+              {showTriangles && <p className="px-2 text-xs text-text-dim" role="status">
+                Trait continu : support suffisant. Pointillés : support limité.
+                {!bssid && ' Les maillages des radios se superposent.'}
+                {!rendering.processing && !rendering.metadata.meshes.some(mesh => mesh.triangles.length) && ' Aucun triangle disponible.'}
+              </p>}
+            </>}
             <button
               type="button"
               aria-pressed={drawing}
@@ -1435,16 +1497,20 @@ export function HeatmapPage() {
               />
               <ImageOverlay url={imageUrl} bounds={bounds} />
               <CoverageOverlay imageUrl={rendering.imageUrl} bounds={bounds} opacity={layerOpacity} />
+              {editingMesh && renderInput && <MeshEditor input={renderInput} saved={corrections.items} onPreview={setMeshPreview} onSave={corrections.save} onClose={() => setEditingMesh(false)} />}
+              {!editingMesh && !showingSpeed && showTriangles && !dataLoading && !rendering.processing && (
+                <TriangleMeshLayer meshes={rendering.metadata.meshes} />
+              )}
               {!showingSpeed && (
                 <RssiProbeLayer
                   calculation={calculation}
                   sampleAt={rendering.sampleAt}
                   lut={rssiLut}
-                  enabled={!rendering.processing && !dataLoading && showProbe && !drawing && !editing && !placingAp}
+                  enabled={!editingMesh && !rendering.processing && !dataLoading && showProbe && !drawing && !editing && !placingAp}
                   showEstimated={showEstimated}
                 />
               )}
-              {showMeasurements && !dataLoading && (showingSpeed
+              {!editingMesh && showMeasurements && !dataLoading && (showingSpeed
                 ? speedRows.map((row) => ({ id: row.scan_point_id, x: row.x, y: row.y, value: row.speed_bps / 1_000_000 }))
                 : bestPerPoint.map((row) => ({ id: row.scan_point_id, x: row.x, y: row.y, value: row.rssi }))
               ).map((point) => (

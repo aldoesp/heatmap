@@ -38,6 +38,32 @@ export function clearActivePlan(): void {
 }
 
 /* ==========================================================================
+   Seuil RSSI de la page Relevés (part de points au-dessus du seuil).
+   Valeur locale seulement ; défaut -70 dBm quand elle est absente/invalide.
+   ========================================================================== */
+
+const RSSI_THRESHOLD_KEY = 'heatmap:rssiThresholdDb';
+
+export function getRssiThresholdDb(fallback: number): number {
+  try {
+    const raw = localStorage.getItem(preferenceKey(RSSI_THRESHOLD_KEY));
+    if (raw === null) return fallback;
+    const value = Number(raw);
+    return Number.isFinite(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export function setRssiThresholdDb(value: number): void {
+  try {
+    localStorage.setItem(preferenceKey(RSSI_THRESHOLD_KEY), String(value));
+  } catch {
+    /* stockage indisponible : on ignore */
+  }
+}
+
+/* ==========================================================================
    Migration depuis l'ancien format local (upload:plan).
    Utilisé une seule fois pour retrouver le plan actif si possible.
    ========================================================================== */
