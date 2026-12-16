@@ -2,7 +2,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, ChevronDown, Download, FileUp, Search, Upload } from 'lucide-react';
 import { useSurveysLibrary, type SurveySummary } from '../../hooks/useSurveysLibrary';
 import {
-  downloadFullBackup,
   exportPlansZip,
   getHeatmap,
   importSurveys,
@@ -85,7 +84,6 @@ export function SurveysLibraryPage() {
   const [importError, setImportError] = useState<string | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
-  const [backingUp, setBackingUp] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [zipImporting, setZipImporting] = useState(false);
   const [pendingImport, setPendingImport] = useState<PendingImport | null>(null);
@@ -159,22 +157,6 @@ export function SurveysLibraryPage() {
         filtered.length > 0 && filtered.every((survey) => prev.has(survey.id));
       return allSelected ? new Set() : new Set(filtered.map((survey) => survey.id));
     });
-  };
-
-  const onBackup = async () => {
-    if (backingUp) return;
-    setBackingUp(true);
-    setImportError(null);
-    try {
-      const blob = await downloadFullBackup();
-      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
-      downloadBlob(blob, `heatmapper-sauvegarde-${stamp}.tar.gz`);
-      showToast('Téléchargement de la sauvegarde lancé.');
-    } catch (err) {
-      setImportError(errorMessage(err, 'Impossible de créer la sauvegarde complète.'));
-    } finally {
-      setBackingUp(false);
-    }
   };
 
   const onExportSelected = async () => {

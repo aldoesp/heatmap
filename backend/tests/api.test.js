@@ -64,7 +64,7 @@ legacyDb.prepare(
 ).run('legacy-ap', 'legacy-plan', 'Ancienne borne', 0.3, 0.4);
 legacyDb.close();
 
-const { default: app } = await import('../src/workspaceApp.js');
+const { default: app } = await import('../src/app.js');
 const { PLANS_DIRECTORY } = await import('../src/services/plans.service.js');
 const { getDb } = await import('../src/database/db.js');
 const { renamePlan } = await import('../src/repositories/plans.repository.js');

@@ -146,7 +146,7 @@ for (const [name, fn] of sqlTargets) {
   sqlWarm[name] = measureSync(fn, options.warmup, options.iterations);
 }
 
-const { default: app } = await import('../src/workspaceApp.js');
+const { default: app } = await import('../src/app.js');
 const originalConsoleLog = console.log;
 console.log = () => {};
 const server = http.createServer(app);

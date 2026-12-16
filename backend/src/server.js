@@ -6,9 +6,10 @@ import { fileURLToPath } from 'node:url';
 dotenv.config({
   path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../.env'),
 });
-const { default: app } = await import('./app.js');
-const { accounts } = await import('./auth/accounts.js');
-accounts();
+import { getDb } from './database/db.js';
+import app from './app.js';
+
+getDb(); // crée data/heatmap.db + tables si besoin
 
 const PORT = Number(process.env.PORT) || 3001;
 

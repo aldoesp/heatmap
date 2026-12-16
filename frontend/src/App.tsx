@@ -5,6 +5,7 @@ import { UploadPage } from "./components/upload/UploadPage"
 import { useHashRoute } from "./hooks/useHashRoutes"
 import { startApiSync } from "./lib/apiSync"
 import { useTheme } from "./lib/theme"
+import { AccountPage } from "./components/account/AccountPage"
 
 const ScanPage = lazy(() =>
   import("./components/scan/ScanPage").then(({ ScanPage }) => ({ default: ScanPage }))
@@ -24,15 +25,7 @@ const SettingsPage = lazy(() =>
 const ChannelAnalyzerPage = lazy(() =>
   import("./components/channels/ChannelAnalyzerPage").then(({ ChannelAnalyzerPage }) => ({ default: ChannelAnalyzerPage }))
 )
-import { authRequest, type User } from './lib/auth'
-function App({ user }: {user: User}) {
-  async function logout() {
-    try {
-      await authRequest('logout', {})
-      window.dispatchEvent(new Event('heatmap-session-expired'))
-      try { localStorage.setItem('heatmap:session-change', String(Date.now())) } catch { /* optional */ }
-    } catch { window.dispatchEvent(new Event('heatmap-logout-error')) }
-  }
+function App() {
   const route = useHashRoute()
   const { theme } = useTheme()
   useLayoutEffect(startApiSync, [])
@@ -61,7 +54,8 @@ function App({ user }: {user: User}) {
         {route === 'releves' && <SurveysPage />}
         {route === 'heatmap' && <HeatmapPage />}
         {route === 'channels' && <ChannelAnalyzerPage />}
-        {route === 'settings' && <SettingsPage user={user} onLogout={logout} />}
+        {route === 'settings' && <SettingsPage />}
+        {route === 'account' && <AccountPage />}
       </Suspense>
       {route === 'upload' && <UploadPage />}
       </div>
