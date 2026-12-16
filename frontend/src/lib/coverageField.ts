@@ -139,13 +139,13 @@ export function buildCoverageField(
 }
 
 export function buildDirectionalCoverageField(
-  meshes: readonly InterpolationMesh[], polygons: readonly Zone[], maxDistancePx?: number,
+  meshes: readonly InterpolationMesh[], polygons: readonly Zone[], maxDistancePx?: number, includeUnsupported = false,
 ): HybridField {
   const fields: HybridField[] = [];
   for (const mesh of meshes) {
     const zone = polygons.find(p => p.id === mesh.polygonId);
     if (polygons.length && !zone) continue;
-    const field = createDirectionalField(mesh, { zone, maxDistancePx });
+    const field = createDirectionalField(mesh, { zone, maxDistancePx, includeUnsupported });
     const source = { bssid: mesh.scope.bssid, surveyId: mesh.scope.surveyId, band: mesh.scope.band };
     // Each group owns its scratch sample until the next synchronous evaluation.
     const samples = {

@@ -22,6 +22,28 @@ const input = (extra: Partial<HeatmapRenderInput> = {}): HeatmapRenderInput => (
 });
 
 describe('calcul transféré dans le worker', () => {
+  it('expose les vrais triangles dans le repère Leaflet avec leur support et leur radio', () => {
+    const data = input({ calculation: 'hybrid', measurements: [
+      ...input().measurements,
+      ...input().measurements.map(p => ({ ...p, bssid: 'aa:bb:cc:dd:ee:02' })),
+    ] });
+    const expected = buildRssiMeshes(data.measurements, data.plan, { polygons: data.polygons }).meshes;
+    const actual = createHeatmapRender(data).metadata.meshes;
+    assert.equal(actual.length, expected.length);
+    assert.ok(actual.length >= 2);
+    expected.forEach((mesh, i) => {
+      assert.deepEqual(actual[i].scope, mesh.scope);
+      assert.equal(actual[i].polygonId, mesh.polygonId ?? null);
+      mesh.triangles.forEach((triangle, j) => {
+        assert.equal(actual[i].triangles[j].supported, triangle.supported);
+        assert.deepEqual(actual[i].triangles[j].vertices,
+          [triangle.a, triangle.b, triangle.c].map(p => [p.yPx, p.xPx]));
+      });
+    });
+    assert.deepEqual(createHeatmapRender(input({ metric: 'speed' })).metadata.meshes, []);
+    assert.deepEqual(createHeatmapRender(input({ measurements: [] })).metadata.meshes, []);
+  });
+
   it('conserve les pixels, isolignes, zones et valeurs de la sonde du calcul régularisé', () => {
     const data = input({ polygons: [{ id: 'zone', vertices: [{ x: .05, y: .05 }, { x: .95, y: .05 }, { x: .95, y: .95 }, { x: .05, y: .95 }] }] });
     const meshes = buildRssiMeshes(data.measurements, data.plan, { polygons: data.polygons }).meshes;
@@ -276,4 +298,23 @@ it('directionnel : la sonde, le raster hachuré et le masque suivent la même pe
   assert.ok(visible.image.data[offset+3] > 0);
   assert.equal(hidden.image.data[offset+3], 0);
   assert.equal(prepareHeatmapProbe({ ...data, directionalMaxDistancePx: 0 })(12*21/20, 8*21/20).status, 'NO_DATA');
+});
+
+it('Delaunay interpole toutes les faces et extrapole près des bords', () => {
+  const measurements = [row(.1, .1, -80), row(.2, .1, -60), row(.1, .9, -40)];
+  const data = input({ calculation: 'delaunay', measurements, plan: { id: 'p', width: 101, height: 101 } });
+  const render = createHeatmapRender(data);
+  assert.equal(render.metadata.meshes[0].triangles[0].supported, false);
+  const probe = prepareHeatmapProbe(data);
+  const sample = probe(.125 * 101, .3 * 101);
+  assert.equal(sample.status, 'INTERPOLATED');
+  assert.ok(Math.abs(sample.rssi! + 65) < 1e-8);
+  assert.equal(probe(.15 * 101, .09 * 101).status, 'EXTRAPOLATED');
+  const alpha = (91 * 101 + 15) * 4 + 3;
+  assert.ok(render.image.data[alpha] > 0);
+  assert.equal(createHeatmapRender({ ...data, showEstimated: false }).image.data[alpha], 0);
+  assert.equal(probe(.9 * 101, .9 * 101).status, 'NO_DATA');
+  assert.equal(render.image.data[(10 * 101 + 90) * 4 + 3], 0);
+  assert.ok(render.image.coveredPixels > 0);
+  assert.equal(createHeatmapRender({ ...data, measurements: measurements.slice(1) }).image.coveredPixels, 0);
 });

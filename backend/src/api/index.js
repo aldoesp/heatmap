@@ -1,3 +1,4 @@
+import meshCorrectionsRoutes from '../routes/meshCorrections.routes.js';
 import { getDb } from '../database/db.js';
 import { restoreBackup } from '../services/restoreBackup.service.js';
 import { createBackup } from '../services/backup.service.js';
@@ -73,6 +74,7 @@ api.get('/status', getStatus);
 api.get('/settings/iperf-status', getIperfStatus);
 api.get('/settings', getSettings);
 api.patch('/settings', patchSettings);
+api.use('/mesh-corrections', meshCorrectionsRoutes);
 api.use('/scan', scanRoutes);
 api.use('/plans', plansRoutes);
 api.use('/surveys', surveysRoutes);

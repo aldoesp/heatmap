@@ -12,7 +12,7 @@ export async function readPreparedRaster(key: string, input: HeatmapRenderInput,
   const { image, metadata } = await response.json();
   const size = heatmapRasterSize(input);
   if (image.width !== size.width || image.height !== size.height || !Array.isArray(image.contours)
-    || !Array.isArray(metadata.bssids) || !Array.isArray(metadata.uncoveredZones)) return null;
+    || !Array.isArray(metadata.meshes) || !Array.isArray(metadata.bssids) || !Array.isArray(metadata.uncoveredZones)) return null;
   const bytes = atob(image.data);
   if (bytes.length !== size.width * size.height * 4) return null;
   const data = new Uint8ClampedArray(bytes.length);

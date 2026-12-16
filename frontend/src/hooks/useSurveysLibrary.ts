@@ -11,6 +11,7 @@ import {
   uploadPlanImage,
 } from '../lib/api';
 import { average } from '../lib/signal';
+import { bestRowPerPoint, duplicatePointIds as findDuplicatePointIds } from '../lib/surveyStats';
 import { getActivePlanId, setActivePlanId, clearActivePlan } from '../lib/storage';
 import type { ApiRead } from '../lib/apiRead';
 import { useApiQuery } from './useApiQuery';
@@ -26,6 +27,10 @@ export type SurveySummary = {
   imageUrl: string;
   pointCount: number;
   avgRssi: number | null;
+  /** Meilleur RSSI par point mesuré (même ensemble que avgRssi). */
+  bestRssiValues: number[];
+  /** Points dont l'ensemble BSSID→RSSI est identique à un autre point du plan. */
+  duplicatePointIds: string[];
   apCount: number;
   dots: SurveyDot[];
 };
@@ -39,16 +44,14 @@ async function summarize(plan: PlanResponse, read: ApiRead) {
     listApMappings(plan.id, read).catch(() => []),
   ]);
 
+  const bestRows = bestRowPerPoint(heat ?? []);
   const best = new Map<string, number>();
   const xs = new Map<string, number>();
   const ys = new Map<string, number>();
-  for (const row of heat ?? []) {
-    const prev = best.get(row.scan_point_id);
-    if (prev === undefined || row.rssi > prev) {
-      best.set(row.scan_point_id, row.rssi);
-      xs.set(row.scan_point_id, row.x);
-      ys.set(row.scan_point_id, row.y);
-    }
+  for (const [pointId, row] of bestRows) {
+    best.set(pointId, row.rssi);
+    xs.set(pointId, row.x);
+    ys.set(pointId, row.y);
   }
   for (const h of history ?? []) {
     if (!xs.has(h.id)) {
@@ -64,6 +67,8 @@ async function summarize(plan: PlanResponse, read: ApiRead) {
     imageUrl: plan.imageUrl,
     pointCount: history?.length ?? 0,
     avgRssi: average([...best.values()]),
+    bestRssiValues: [...best.values()],
+    duplicatePointIds: [...findDuplicatePointIds(heat ?? [])],
     apCount: mappings.length,
     dots: [...xs.keys()].map((id) => ({
       x: xs.get(id) ?? 0,
@@ -131,6 +136,8 @@ export function useSurveysLibrary() {
         createdAt: new Date().toISOString(),
         pointCount: 0,
         avgRssi: null,
+        bestRssiValues: [],
+        duplicatePointIds: [],
         apCount: 0,
         dots: [],
       } satisfies SurveySummary;

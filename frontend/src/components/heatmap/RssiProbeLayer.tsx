@@ -99,7 +99,7 @@ export function RssiProbeLayer({
           <span>{sample.status === 'MEASURED' ? 'Mesure' : sample.status === 'INTERPOLATED'
             ? calculation === 'regularized' ? 'Estimation régularisée · zone maillée' : 'Interpolé entre les mesures'
             : 'Extrapolation · appui spatial limité'}</span>
-          <span className="text-[10px] opacity-70">{sample.source?.bssid ?? '—'}</span>
+          <span className="text-[10px] opacity-70">{sample.source?.bssid === '@all-radios' ? 'Toutes les radios · meilleur signal par point' : sample.source?.bssid ?? '—'}</span>
         </div>
       </Tooltip>
     </CircleMarker>

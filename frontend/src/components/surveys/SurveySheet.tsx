@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react';
 import {
+  BarChart3,
+  Crosshair,
   Download,
   Map,
   Pencil,
@@ -16,6 +18,8 @@ type Props = {
   onViewPoints: (s: SurveySummary) => void;
   onRename: (s: SurveySummary) => void;
   onExport: (s: SurveySummary) => void;
+  onExportStats: (s: SurveySummary) => void;
+  onExportBestPerPoint: (s: SurveySummary) => void;
   onDelete: (s: SurveySummary) => void;
 };
 
@@ -26,6 +30,8 @@ export function SurveySheet({
   onViewPoints,
   onRename,
   onExport,
+  onExportStats,
+  onExportBestPerPoint,
   onDelete,
 }: Props) {
   const ref = useRef<HTMLDivElement>(null);
@@ -68,7 +74,9 @@ export function SurveySheet({
     { Icon: Map, label: 'Ouvrir la heatmap', run: () => onHeatmap(survey) },
     { Icon: Table, label: 'Voir les points', run: () => onViewPoints(survey) },
     { Icon: Pencil, label: 'Renommer', run: () => onRename(survey) },
-    { Icon: Download, label: 'Exporter en CSV', run: () => onExport(survey) },
+    { Icon: Download, label: 'Exporter les relevés (CSV)', run: () => onExport(survey) },
+    { Icon: BarChart3, label: 'Stats du plan (CSV)', run: () => onExportStats(survey) },
+    { Icon: Crosshair, label: 'Meilleur RSSI par point (CSV)', run: () => onExportBestPerPoint(survey) },
     { Icon: Trash, label: 'Supprimer', danger: true, run: () => onDelete(survey) },
   ];
 

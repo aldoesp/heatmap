@@ -24,6 +24,7 @@
     "src/lib/channelAnalysis.ts",
     "src/lib/polygon.ts",
     "src/lib/signal.ts",
+    "src/lib/surveyStats.ts",
     "src/types/plan.ts",
     "src/types/api.ts",
     "tests/**/*.test.ts"

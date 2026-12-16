@@ -35,6 +35,7 @@ export function sanitizeZipName(name: string, maxLen: number): string {
 }
 
 export interface HeatmapZipManifestImage {
+  mesh?: string;
   file: string;
   bssid: string;
   ssid: string;

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { LockKeyhole, Wifi } from 'lucide-react'
+import { authRequest, type AuthResult } from '../../lib/auth'
+import { PasswordField } from './PasswordField'
 import './account-page.css'
 
 type Mode = 'signin' | 'signup'
@@ -76,10 +78,14 @@ export function AccountPage() {
                   <span className="label">Adresse e-mail</span>
                   <input className="field" type="email" placeholder="nom@exemple.fr" autoComplete="email" required />
                 </label>
-                <label className="grid gap-2">
-                  <span className="label">Mot de passe</span>
-                  <input className="field" type="password" placeholder="Ton mot de passe" autoComplete="current-password" required />
-                </label>
+                <PasswordField
+                  label={recovering ? 'Nouveau mot de passe' : 'Mot de passe'}
+                  name="password"
+                  placeholder={recovering ? 'Ton nouveau mot de passe' : 'Ton mot de passe'}
+                  autoComplete={recovering ? 'new-password' : 'current-password'}
+                  minLength={recovering ? 12 : undefined}
+                  required
+                />
               </div>
               <button className="account-text-button" type="button" onClick={() => setSigninMessage('La récupération du mot de passe nécessite un service de compte.')}>Mot de passe oublié ?</button>
               <button className="btn-primary btn account-submit" type="submit"><LockKeyhole size={16} /> Se connecter</button>
@@ -99,9 +105,9 @@ export function AccountPage() {
               <h2 ref={signupHeadingRef} tabIndex={-1}>Créer un compte</h2>
               <p className="account-subtitle">Commence ton espace WiFi Heatmapper</p>
               <div className="grid gap-3 text-left">
-                <label className="grid gap-2"><span className="label">Nom</span><input className="field" type="text" placeholder="Ton nom" autoComplete="name" required /></label>
-                <label className="grid gap-2"><span className="label">Adresse e-mail</span><input className="field" type="email" placeholder="nom@exemple.fr" autoComplete="email" required /></label>
-                <label className="grid gap-2"><span className="label">Mot de passe</span><input className="field" type="password" placeholder="8 caractères minimum" autoComplete="new-password" minLength={8} required /></label>
+                <label className="grid gap-2"><span className="label">Nom</span><input className="field" name="name" type="text" placeholder="Ton nom" autoComplete="name" required /></label>
+                <label className="grid gap-2"><span className="label">Adresse e-mail</span><input className="field" name="email" type="email" placeholder="nom@exemple.fr" autoComplete="email" required /></label>
+                <PasswordField label="Mot de passe" name="password" placeholder="12 caractères minimum" autoComplete="new-password" minLength={12} required />
               </div>
               <button className="btn-primary btn account-submit mt-4" type="submit"><LockKeyhole size={16} /> Créer mon compte</button>
               <p className="account-status" aria-live="polite">{signupMessage}</p>

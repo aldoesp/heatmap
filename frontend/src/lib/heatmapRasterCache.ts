@@ -18,6 +18,8 @@ export function heatmapRasterKey(input: HeatmapRenderInput): string {
     ]
     : [
       input.calculation,
+      input.calculation === 'hybrid' && !!input.commonRadios,
+      input.calculation === 'hybrid' ? input.corrections ?? [] : [],
       input.calculation === 'directional' ? input.directionalMaxDistancePx ?? null : null,
       input.measurements.map(row => [
         row.plan_id, row.survey_id, row.scan_point_id, row.x, row.y,
@@ -41,6 +43,7 @@ function estimatedBytes(key: string, { image, metadata }: HeatmapRenderResult): 
   let total = 512 + key.length * 2 + image.data.buffer.byteLength + image.contours.length * 192;
   for (const bssid of metadata.bssids) total += 32 + bssid.length * 2;
   for (const { id, reason } of metadata.uncoveredZones) total += 96 + (id.length + reason.length) * 2;
+  for (const mesh of metadata.meshes) total += 256 + mesh.triangles.length * 256;
   return total;
 }
 

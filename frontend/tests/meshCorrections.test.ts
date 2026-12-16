@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { buildRssiMeshes } from '../src/lib/heatmapRssi.js';
+import { correctedMesh, meshFingerprint, meshKey, type TriangleIds } from '../src/lib/meshCorrections.js';
+import { createHeatmapRender, type HeatmapRenderInput } from '../src/lib/heatmapRender.js';
+import { buildColourLut, DEFAULT_HEATMAP_COLOURS } from '../src/lib/heatmapColours.js';
+import { heatmapRasterKey } from '../src/lib/heatmapRasterCache.js';
+import type { HeatmapRow } from '../src/types/api.js';
+const rows = [[.1,.1,-40],[.9,.1,-70],[.9,.9,-45],[.1,.9,-80]].map(([x,y,rssi],i)=>({scan_point_id:String(i),plan_id:'p',survey_id:'s',bssid:'aa:bb:cc:dd:ee:ff',band:'5GHz',frequency_mhz:5180,x,y,rssi} as HeatmapRow));
+const plan={id:'p',width:40,height:30};
+const mesh=buildRssiMeshes(rows,plan).meshes[0];
+const alternate: TriangleIds[]=[['0','1','3'],['1','2','3']];
+const input: HeatmapRenderInput={metric:'rssi',calculation:'hybrid',measurements:rows,plan,polygons:[],points:[],apPositions:[],accessPoints:[],radius:10,bands:[],lut:buildColourLut(DEFAULT_HEATMAP_COLOURS),showEstimated:true};
+test('validates topology and rebuilds sampling indexes',()=>{
+ const changed=correctedMesh(mesh,alternate,[]);
+ assert.equal(changed.triangles.length,2);assert.equal(changed.preparedTriangles,undefined);
+ assert.deepEqual(changed.points,mesh.points);
+ assert.throws(()=>correctedMesh(mesh,[['0','0','1']],[]));
+ assert.throws(()=>correctedMesh(mesh,[['0','1','missing']],[]));
+ assert.throws(()=>correctedMesh(mesh,[alternate[0],alternate[0]],[]));
+ assert.throws(()=>correctedMesh(mesh,[['0','1','2'],['0','1','3']],[]));
+ assert.equal(correctedMesh(mesh,[],[]).triangles.length,0);
+});
+test('honors empty corrections, ignores obsolete geometry and other methods',()=>{
+ const correction={key:meshKey(mesh),fingerprint:meshFingerprint(mesh,[]),triangles:[] as TriangleIds[],version:1};
+ const corrected={...input,corrections:[correction]};
+ assert.notEqual(heatmapRasterKey(corrected),heatmapRasterKey(input));
+ assert.equal(createHeatmapRender(corrected).metadata.meshes[0].triangles.length,0);
+ assert.equal(createHeatmapRender(corrected).sample(20,15).status,'NO_DATA');
+ assert.ok(createHeatmapRender(input).image.coveredPixels>0);
+ assert.equal(meshFingerprint({...mesh,points:mesh.points.map(p=>({...p,rssi:-30}))},[]),correction.fingerprint);
+ const stale=createHeatmapRender({...corrected,corrections:[{...correction,fingerprint:'obsolete'}]});
+ assert.ok(stale.image.coveredPixels>0);assert.equal(stale.metadata.meshes[0].correctionStale,true);
+ const regular={...input,calculation:'regularized' as const};
+ assert.deepEqual(createHeatmapRender({...regular,corrections:[correction]}).image,createHeatmapRender(regular).image);
+});

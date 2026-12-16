@@ -6,7 +6,7 @@ import { buildRssiMeshes, type RssiPolygonConstraint } from './heatmapRssi.js';
 import { sampleTriangleMesh, type InterpolationMesh, type PlanReference } from './triangulation.js';
 import type { HybridField, HybridSample } from './rssiHybridField.js';
 
-export type RssiCalculation = 'hybrid' | 'regularized' | 'directional';
+export type RssiCalculation = 'hybrid' | 'regularized' | 'directional' | 'delaunay';
 type Node = { x: number; y: number; value: number };
 type Zone = { id: string | null; mask: ZoneMask | null };
 const empty = (): HybridSample => ({ status: 'NO_DATA', rssi: null });

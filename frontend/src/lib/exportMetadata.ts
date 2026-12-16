@@ -5,6 +5,7 @@ export interface HeatmapExportMetadata {
   band: string;
   calculation: string;
   exportedAt: Date;
+  mesh?: string;
 }
 
 export interface ExportMetadataField {
@@ -43,6 +44,7 @@ export function formatWifiBand(band: string): string {
 }
 
 export function formatCalculation(calculation: string): string {
+  if (calculation === 'delaunay') return 'Delaunay';
   if (calculation === 'regularized') return 'Régularisé';
   if (calculation === 'directional') return 'Directionnel';
   if (calculation === 'hybrid') return 'Hybride existant';
@@ -64,6 +66,7 @@ export function buildExportMetadataFields(
     { label: 'BSSID', value: formatSelectedFilter(metadata.bssid) },
     { label: 'Bande', value: formatWifiBand(metadata.band) },
     { label: 'Calcul', value: formatCalculation(metadata.calculation) },
+    ...(metadata.mesh ? [{ label: 'Maillage', value: metadata.mesh }] : []),
     { label: 'Export', value: formatExportDate(metadata.exportedAt) },
   ];
 }
